@@ -1,0 +1,50 @@
+# Badminton Coach Tracker
+
+Bookings, attendance and what each trainee owes. See `CLAUDE.md` for the rules and build order.
+
+Stack: SvelteKit 3 (Svelte 5, TypeScript), Supabase (Postgres, Auth, RLS), Tailwind CSS, Vitest.
+
+## Setup
+
+1. Install Node.js 22+.
+2. `npm install`
+3. Copy `.env.example` to `.env` and fill in the Supabase URL and publishable key.
+4. `npm run dev` and open http://localhost:5173
+
+## Database
+
+All schema changes are migrations in `supabase/migrations`. Never change the schema only in the dashboard.
+
+**Hosted project (no Docker needed):**
+
+```sh
+npx supabase login
+npx supabase link --project-ref <your-project-ref>
+npx supabase db push
+```
+
+In the dashboard, set Authentication > URL Configuration: Site URL to your app's URL, and add
+`<app-url>/auth/confirm` to the redirect URLs. If email confirmation is on, set the "Confirm signup"
+email template link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`.
+
+**Local stack (needs Docker Desktop):** `npx supabase start`, then `npx supabase db reset` to re-apply migrations.
+
+### Making the coach account
+
+Everyone who signs up is a `member`. To make the coach, sign up in the app with the coach's email, then run
+this once in the Supabase SQL editor:
+
+```sql
+update public.profiles set role = 'coach' where email = 'coach@example.com';
+```
+
+## Tests
+
+```sh
+npm test
+```
+
+- `src/**/*.spec.ts`: app unit tests.
+- `supabase/tests/*.test.ts`: runs the real migrations in an in-memory Postgres (PGlite) with a stand-in for
+  Supabase's `auth` schema, and checks constraints and RLS (for example, a member cannot read another
+  member's ledger). Needs no Docker or network.

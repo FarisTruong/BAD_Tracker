@@ -1,0 +1,1 @@
+-- Local development seed data (applied by `supabase db reset`). Intentionally empty for now.
