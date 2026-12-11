@@ -1,3 +1,4 @@
+export * from './club';
 export * from './money';
 export * from './pricing';
 export * from './week';

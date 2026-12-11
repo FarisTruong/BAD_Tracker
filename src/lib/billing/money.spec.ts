@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatCents, parseDollarsToCents } from './money';
-import { sessionPriceCents, NO_DISCOUNT } from './pricing';
+import { sessionPriceCents } from './pricing';
+import { CLUB_TIME_ZONE } from './club';
 import { isoWeekday, weekStart } from './week';
 
 describe('formatCents', () => {
@@ -28,36 +29,23 @@ describe('parseDollarsToCents', () => {
 });
 
 describe('sessionPriceCents', () => {
-	const base = { rate_cents: 2000, weekly_deal: false, ...NO_DISCOUNT };
-	it('uses the member rate', () => expect(sessionPriceCents(base)).toBe(2000));
-	it('applies a fixed discount, never below zero', () => {
-		expect(sessionPriceCents({ ...base, discount_cents: 500, discount_reason: 'x' })).toBe(1500);
-		expect(sessionPriceCents({ ...base, discount_cents: 5000, discount_reason: 'x' })).toBe(0);
-	});
-	it('applies a percentage discount rounded to the nearest cent', () => {
-		expect(sessionPriceCents({ ...base, discount_percent: 20, discount_reason: 'x' })).toBe(1600);
-		// 15% of $19.99 is $2.9985 -> $3.00 off
-		expect(sessionPriceCents({ ...base, rate_cents: 1999, discount_percent: 15, discount_reason: 'x' })).toBe(1699);
-		// 50% of $0.25 is 12.5c -> 13c off (half a cent goes to the member)
-		expect(sessionPriceCents({ ...base, rate_cents: 25, discount_percent: 50, discount_reason: 'x' })).toBe(12);
-	});
-	it('rejects bad pricing', () => {
-		expect(() => sessionPriceCents({ ...base, rate_cents: 20.5 })).toThrow();
-		expect(() => sessionPriceCents({ ...base, discount_percent: 101 })).toThrow();
-		expect(() => sessionPriceCents({ ...base, discount_cents: 100, discount_percent: 10 })).toThrow();
+	it('is the member rate', () => expect(sessionPriceCents({ rate_cents: 2000, weekly_deal: false })).toBe(2000));
+	it('rejects bad rates', () => {
+		expect(() => sessionPriceCents({ rate_cents: 20.5, weekly_deal: false })).toThrow();
+		expect(() => sessionPriceCents({ rate_cents: -1, weekly_deal: false })).toThrow();
 	});
 });
 
 describe('week helpers', () => {
-	// 9am Saturday 9 Jan 2027 in Sydney is still Friday 8 Jan in UTC.
+	// 9am Saturday 9 Jan 2027 in Melbourne is still Friday 8 Jan in UTC.
 	const saturdayMorning = new Date('2027-01-09T09:00:00+11:00');
 	it('uses the club time zone, not UTC', () => {
 		expect(isoWeekday(saturdayMorning, 'UTC')).toBe(5);
-		expect(isoWeekday(saturdayMorning, 'Australia/Sydney')).toBe(6);
+		expect(isoWeekday(saturdayMorning, CLUB_TIME_ZONE)).toBe(6);
 	});
 	it('finds the local Monday', () => {
-		expect(weekStart(saturdayMorning, 'Australia/Sydney')).toBe('2027-01-04');
-		expect(weekStart(new Date('2027-01-04T00:30:00+11:00'), 'Australia/Sydney')).toBe('2027-01-04');
-		expect(weekStart(new Date('2027-01-10T23:30:00+11:00'), 'Australia/Sydney')).toBe('2027-01-04');
+		expect(weekStart(saturdayMorning, CLUB_TIME_ZONE)).toBe('2027-01-04');
+		expect(weekStart(new Date('2027-01-04T00:30:00+11:00'), CLUB_TIME_ZONE)).toBe('2027-01-04');
+		expect(weekStart(new Date('2027-01-10T23:30:00+11:00'), CLUB_TIME_ZONE)).toBe('2027-01-04');
 	});
 });

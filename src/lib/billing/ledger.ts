@@ -70,7 +70,10 @@ export function payment(args: { memberId: string; amountCents: Cents; method: Pa
 	};
 }
 
-/** A credit, e.g. pay for coaching sessions taken off what the trainee owes. A note is required. */
+/**
+ * A credit taken off what the member owes, with a note saying why. Used for coaching pay,
+ * and when a trainee buys something for the coach (e.g. food): the amount comes off the buyer's balance.
+ */
 export function credit(args: { memberId: string; amountCents: Cents; note: string; bookingId?: string | null }): LedgerEntryDraft {
 	assertCents(args.amountCents);
 	if (args.amountCents <= 0) throw new Error('a credit must be more than $0.00');

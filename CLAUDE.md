@@ -50,8 +50,9 @@ Trainees pay different amounts, so pricing is per member, not global.
 1. **Per-member rate.** Each member has their own session rate.
 2. **Coaching deductions.** Some trainees also coach for him. Their coaching pay is posted as a credit against what they owe.
 3. **4-for-5 weekly deal.** Some long-time students are on a deal: if they attend all 4 weekday sessions in a week, that week's Saturday session is free. This is a per-member setting, off by default. The Saturday is only free if all 4 weekday sessions that week were actually attended.
-4. **Discounts.** Some members get a discount (currently used to grow female participation). Store this as a per-member discount with a reason, not tied to any personal attribute.
-5. **Payment methods.** Payments can be cash or bank transfer. Cash often arrives late or as a lump sum covering several sessions, so payments are never tied to a single session. They just go into the ledger.
+4. **No standing discounts.** There are no percentage or per-session discounts. A member who pays less simply has a lower rate. One-off reductions are credits with a note: for example, if a trainee buys food for the coach (say $16.67), that amount is credited to the buyer's balance.
+5. **Time zone.** The club is in Melbourne/Sydney time (`Australia/Melbourne`). Session days and weeks (Monday to Sunday) are worked out in that zone, not UTC.
+6. **Payment methods.** Payments can be cash or bank transfer. Cash often arrives late or as a lump sum covering several sessions, so payments are never tied to a single session. They just go into the ledger.
 
 ## Cancellations, no-shows and the waitlist
 
@@ -74,7 +75,7 @@ Trainees pay different amounts, so pricing is per member, not global.
 
 - `members` (id, user_id nullable → auth.users, full_name, phone, active, created_at)
 - `profiles` (user_id = auth user id, role: 'member' | 'coach')
-- `member_pricing` (member_id, rate_cents, discount_cents or discount_percent, discount_reason, weekly_deal boolean)
+- `member_pricing` (member_id, rate_cents, weekly_deal boolean)
 - `squads` (id, name)
 - `squad_members` (squad_id, member_id)
 - `session_series` (id, squad_id, weekday, start_time, end_time, capacity, location, active)
@@ -94,7 +95,8 @@ Trainees pay different amounts, so pricing is per member, not global.
 - Pricing and charging logic lives in pure TypeScript functions so it can be unit tested with Vitest.
 - Write tests for each rule before building the UI:
   - standard member, one session
-  - member with a discount
+  - members on different rates are charged their own rate
+  - food bought for the coach is credited to the buyer
   - weekly deal: attends Mon to Thu (all 4 weekday sessions) → Saturday free
   - weekly deal: attends only 3 weekday sessions → Saturday charged
   - weekly deal: attendance marked twice / edited → deal still applied only once

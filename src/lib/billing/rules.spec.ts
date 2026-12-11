@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
 	balanceCents,
 	credit,
-	NO_DISCOUNT,
+	CLUB_TIME_ZONE,
 	onCancelled,
 	onExcused,
 	onNoShow,
@@ -18,12 +18,12 @@ import {
 	type WeekBooking
 } from './index';
 
-const TZ = 'Australia/Sydney';
+const TZ = CLUB_TIME_ZONE;
 const WEEK = '2027-01-04'; // Monday
 const M = 'member-1';
-const at = (local: string) => new Date(`${local}:00+11:00`); // Sydney summer time
+const at = (local: string) => new Date(`${local}:00+11:00`); // Melbourne summer time (AEDT)
 
-const standard: MemberPricing = { rate_cents: 2000, weekly_deal: false, ...NO_DISCOUNT };
+const standard: MemberPricing = { rate_cents: 2000, weekly_deal: false };
 const onDeal: MemberPricing = { ...standard, weekly_deal: true };
 
 let ledger: LedgerEntryDraft[];
@@ -52,11 +52,14 @@ describe('standard member', () => {
 	});
 });
 
-describe('member with a discount', () => {
-	it('is charged their rate minus the discount', () => {
-		book('b1', at('2027-01-04T18:00'), { ...standard, discount_percent: 25, discount_reason: 'Grow female participation' });
-		book('b2', at('2027-01-05T18:00'), { ...standard, discount_cents: 300, discount_reason: 'Grow female participation' });
-		expect(ledger.map((e) => e.amount_cents)).toEqual([1500, 1700]);
+describe('members pay their own rate', () => {
+	it('two members at different rates are charged differently', () => {
+		book('b1', at('2027-01-04T18:00'), { rate_cents: 2000, weekly_deal: false });
+		post(onSpotConfirmed({ id: 'b2', memberId: 'member-2' }, { rate_cents: 1500, weekly_deal: false }, ledger));
+		expect(ledger.map((e) => [e.member_id, e.amount_cents])).toEqual([
+			[M, 2000],
+			['member-2', 1500]
+		]);
 	});
 });
 
@@ -159,7 +162,7 @@ describe('4-for-5 weekly deal', () => {
 	});
 });
 
-describe('trainee who also coaches', () => {
+describe('credits: coaching pay and food bought for the coach', () => {
 	it('coaching pay is a credit that offsets charges', () => {
 		book('b1', at('2027-01-04T18:00'));
 		book('b2', at('2027-01-05T18:00'));
@@ -167,6 +170,12 @@ describe('trainee who also coaches', () => {
 		post(credit({ memberId: M, amountCents: 4000, note: 'Coaching juniors, 2 sessions' }));
 		expect(ledger.at(-1)).toMatchObject({ type: 'credit', amount_cents: -4000, booking_id: null });
 		expect(balance()).toBe(2000);
+	});
+	it('buying food for the coach comes off the buyer\'s balance', () => {
+		book('b1', at('2027-01-04T18:00'));
+		post(credit({ memberId: M, amountCents: 1667, note: 'Bought food for coach' }));
+		expect(ledger.at(-1)).toMatchObject({ member_id: M, type: 'credit', amount_cents: -1667 });
+		expect(balance()).toBe(333);
 	});
 	it('a credit needs a note and a positive amount', () => {
 		expect(() => credit({ memberId: M, amountCents: 4000, note: ' ' })).toThrow();
