@@ -1,0 +1,87 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import Flash from '#lib/components/Flash.svelte';
+	import { formatClock, formatDay, WEEKDAY_NAMES } from '#lib/format.js';
+	import { btnPrimary, btnSecondary, card, h1, h2, input, label } from '#lib/ui.js';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	let adding = $state(false);
+</script>
+
+<h1 class={h1}>Weekly schedule</h1>
+<p class="mb-4 text-base text-slate-600">Set up each regular weekly session once, then create its dates ahead of time.</p>
+<Flash ok={form?.ok} error={form?.error} />
+
+{#if adding}
+	<form
+		method="POST"
+		action="?/create"
+		class="{card} mb-6 space-y-4"
+		use:enhance={() =>
+			({ update, result }) => {
+				update();
+				if (result.type === 'success') adding = false;
+			}}
+	>
+		<h2 class={h2}>New weekly session</h2>
+		<label class="block">
+			<span class={label}>Day</span>
+			<select name="weekday" required class={input}>
+				{#each WEEKDAY_NAMES.slice(1) as day, i (day)}<option value={i + 1}>{day}</option>{/each}
+			</select>
+		</label>
+		<div class="grid grid-cols-2 gap-3">
+			<label class="block"><span class={label}>Starts</span><input name="start_time" type="time" required class={input} /></label>
+			<label class="block"><span class={label}>Ends</span><input name="end_time" type="time" required class={input} /></label>
+		</div>
+		<label class="block"><span class={label}>Spots</span><input name="capacity" type="number" min="1" required class={input} /></label>
+		<label class="block"><span class={label}>Location (optional)</span><input name="location" class={input} /></label>
+		<label class="block">
+			<span class={label}>Squad (optional)</span>
+			<select name="squad_id" class={input}>
+				<option value="">No squad</option>
+				{#each data.squads as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+			</select>
+		</label>
+		<div class="flex gap-3">
+			<button class={btnPrimary}>Add weekly session</button>
+			<button type="button" class={btnSecondary} onclick={() => (adding = false)}>Cancel</button>
+		</div>
+	</form>
+{:else}
+	<button class="{btnPrimary} mb-6 w-full" onclick={() => (adding = true)}>+ Add weekly session</button>
+{/if}
+
+<ul class="space-y-3">
+	{#each data.series as s (s.id)}
+		<li class="{card} space-y-3" class:opacity-70={!s.active}>
+			<div>
+				<div class="font-semibold">
+					{WEEKDAY_NAMES[s.weekday]}s, {formatClock(s.start_time)} – {formatClock(s.end_time)}
+					{#if !s.active}<span class="text-slate-600">(paused)</span>{/if}
+				</div>
+				<div class="text-base text-slate-600">
+					{s.capacity} spots{s.location ? ` · ${s.location}` : ''}{s.squads ? ` · ${s.squads.name}` : ''}
+				</div>
+				<div class="text-base">
+					{s.last_session ? `Sessions created up to ${formatDay(s.last_session)}` : 'No upcoming sessions created'}
+				</div>
+			</div>
+			{#if s.active}
+				<form method="POST" action="?/generate" use:enhance class="flex items-end gap-3">
+					<input type="hidden" name="series_id" value={s.id} />
+					<label class="w-28"><span class={label}>Weeks</span><input name="weeks" type="number" min="1" max="52" value="8" class={input} /></label>
+					<button class="{btnPrimary} flex-1">Create sessions</button>
+				</form>
+			{/if}
+			<form method="POST" action="?/toggle" use:enhance>
+				<input type="hidden" name="series_id" value={s.id} />
+				<input type="hidden" name="active" value={String(!s.active)} />
+				<button class={btnSecondary}>{s.active ? 'Pause' : 'Turn back on'}</button>
+			</form>
+		</li>
+	{:else}
+		<li class="text-slate-600">No weekly sessions yet.</li>
+	{/each}
+</ul>

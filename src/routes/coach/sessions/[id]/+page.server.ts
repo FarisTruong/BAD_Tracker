@@ -1,0 +1,88 @@
+import { error } from '@sveltejs/kit';
+import { attempt } from '#lib/server/actions.js';
+import { requiredText } from '#lib/server/forms.js';
+import { addToSession, cancelBooking, excuseNoShow, markAttendance } from '#lib/server/coach.js';
+import type { Actions, PageServerLoad } from './$types';
+
+const LIVE = ['booked', 'waitlisted', 'attended', 'no_show', 'excused'];
+
+export const load: PageServerLoad = async ({ params, locals: { supabase } }) => {
+	const session = await supabase
+		.from('sessions')
+		.select('id, starts_at, ends_at, capacity, location, squad_id, squads(name)')
+		.eq('id', params.id)
+		.maybeSingle();
+	if (!session.data) error(404, 'Session not found');
+
+	const [bookings, members, squadMembers] = await Promise.all([
+		supabase
+			.from('bookings')
+			.select('id, status, waitlist_position, excuse_reason, members(id, full_name)')
+			.eq('session_id', params.id)
+			.order('created_at'),
+		supabase.from('members').select('id, full_name').eq('active', true).order('full_name'),
+		session.data.squad_id
+			? supabase.from('squad_members').select('member_id').eq('squad_id', session.data.squad_id)
+			: Promise.resolve({ data: [] as { member_id: string }[] })
+	]);
+
+	const all = (bookings.data ?? []).map((b) => ({ ...b, name: b.members?.full_name ?? 'Unknown' }));
+	const here = new Set(all.filter((b) => LIVE.includes(b.status)).map((b) => b.members?.id));
+	const squadIds = new Set((squadMembers.data ?? []).map((m) => m.member_id));
+
+	return {
+		session: { ...session.data, squad: session.data.squads?.name ?? null },
+		roster: all.filter((b) => ['booked', 'attended', 'no_show', 'excused'].includes(b.status)),
+		waitlist: all.filter((b) => b.status === 'waitlisted').sort((a, b) => (a.waitlist_position ?? 0) - (b.waitlist_position ?? 0)),
+		cancelled: all.filter((b) => b.status === 'cancelled' || b.status === 'late_cancelled'),
+		addable: (members.data ?? []).filter((m) => !here.has(m.id)),
+		squadToAdd: (members.data ?? []).filter((m) => squadIds.has(m.id) && !here.has(m.id))
+	};
+};
+
+export const actions: Actions = {
+	add: ({ request, params, locals: { supabase } }) =>
+		attempt(async () => {
+			const result = await addToSession(supabase, params.id, requiredText(await request.formData(), 'member_id', 'a member'));
+			return { ok: result === 'booked' ? 'Booked and charged.' : 'Session is full: added to the waitlist (not charged).' };
+		}),
+
+	addSquad: ({ request, params, locals: { supabase } }) =>
+		attempt(async () => {
+			const ids = (await request.formData()).getAll('member_id').map(String);
+			let booked = 0;
+			let waitlisted = 0;
+			for (const id of ids) {
+				if ((await addToSession(supabase, params.id, id)) === 'booked') booked++;
+				else waitlisted++;
+			}
+			return { ok: `Booked ${booked}${waitlisted ? `, ${waitlisted} on the waitlist` : ''}.` };
+		}),
+
+	attended: ({ request, locals: { supabase } }) =>
+		attempt(async () => {
+			await markAttendance(supabase, requiredText(await request.formData(), 'booking_id'), 'attended');
+		}),
+
+	noShow: ({ request, locals: { supabase } }) =>
+		attempt(async () => {
+			await markAttendance(supabase, requiredText(await request.formData(), 'booking_id'), 'no_show');
+		}),
+
+	excuse: ({ request, locals: { supabase } }) =>
+		attempt(async () => {
+			const form = await request.formData();
+			await excuseNoShow(supabase, requiredText(form, 'booking_id'), requiredText(form, 'reason', 'a reason'));
+			return { ok: 'No-show excused: charge waived.' };
+		}),
+
+	cancel: ({ request, locals: { supabase } }) =>
+		attempt(async () => {
+			const result = await cancelBooking(supabase, requiredText(await request.formData(), 'booking_id'));
+			const what =
+				result.status === 'cancelled'
+					? 'Cancelled more than 24 hours ahead: not charged.'
+					: 'Late cancellation (within 24 hours): still charged.';
+			return { ok: result.promoted ? `${what} The next person on the waitlist got the spot.` : what };
+		})
+};

@@ -1,0 +1,77 @@
+import { attempt, check } from '#lib/server/actions.js';
+import { integer, requiredText, text } from '#lib/server/forms.js';
+import { CLUB_TIME_ZONE, localDate } from '#lib/billing/index.js';
+import { FormError } from '#lib/server/forms.js';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals: { supabase } }) => {
+	const now = new Date().toISOString();
+	const [series, squads, upcoming] = await Promise.all([
+		supabase
+			.from('session_series')
+			.select('id, weekday, start_time, end_time, capacity, location, active, squads(name)')
+			.order('weekday')
+			.order('start_time'),
+		supabase.from('squads').select('id, name').order('name'),
+		supabase.from('sessions').select('series_id, starts_at').gte('starts_at', now).order('starts_at', { ascending: false })
+	]);
+	// Last session already created for each series, so the coach knows when to create more.
+	const lastOf = new Map<string, string>();
+	for (const s of upcoming.data ?? []) if (s.series_id && !lastOf.has(s.series_id)) lastOf.set(s.series_id, s.starts_at);
+	return {
+		series: (series.data ?? []).map((s) => ({ ...s, last_session: lastOf.get(s.id) ?? null })),
+		squads: squads.data ?? []
+	};
+};
+
+function time(form: FormData, name: string, label: string): string {
+	const value = requiredText(form, name, label);
+	if (!/^\d{2}:\d{2}$/.test(value)) throw new FormError(`Enter ${label} as a time.`);
+	return value;
+}
+
+export const actions: Actions = {
+	create: ({ request, locals: { supabase } }) =>
+		attempt(async () => {
+			const form = await request.formData();
+			const start_time = time(form, 'start_time', 'a start time');
+			const end_time = time(form, 'end_time', 'an end time');
+			if (end_time <= start_time) throw new FormError('The end time must be after the start time.');
+			check(
+				await supabase.from('session_series').insert({
+					weekday: integer(form, 'weekday', 'a day', { min: 1, max: 7 }),
+					start_time,
+					end_time,
+					capacity: integer(form, 'capacity', 'the number of spots', { min: 1, max: 200 }),
+					location: text(form, 'location'),
+					squad_id: text(form, 'squad_id')
+				})
+			);
+			return { ok: 'Weekly session added. Now create its sessions for the coming weeks.' };
+		}),
+
+	generate: ({ request, locals: { supabase } }) =>
+		attempt(async () => {
+			const form = await request.formData();
+			const seriesId = requiredText(form, 'series_id', 'a weekly session');
+			const weeks = integer(form, 'weeks', 'the number of weeks', { min: 1, max: 52 });
+			const from = new Date();
+			const to = new Date(from.getTime() + weeks * 7 * 24 * 60 * 60 * 1000);
+			const result = await supabase.rpc('generate_sessions', {
+				p_series_id: seriesId,
+				p_from: localDate(from, CLUB_TIME_ZONE),
+				p_to: localDate(to, CLUB_TIME_ZONE)
+			});
+			check(result);
+			const n = result.data ?? 0;
+			return { ok: n ? `Created ${n} ${n === 1 ? 'session' : 'sessions'}.` : 'Those sessions already exist.' };
+		}),
+
+	toggle: ({ request, locals: { supabase } }) =>
+		attempt(async () => {
+			const form = await request.formData();
+			const active = form.get('active') === 'true';
+			check(await supabase.from('session_series').update({ active }).eq('id', requiredText(form, 'series_id')));
+			return { ok: active ? 'Weekly session turned back on.' : 'Weekly session paused. Sessions already created are kept.' };
+		})
+};

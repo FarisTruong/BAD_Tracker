@@ -1,0 +1,159 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import Balance from '#lib/components/Balance.svelte';
+	import Flash from '#lib/components/Flash.svelte';
+	import { formatCents, formatDate, formatSession } from '#lib/format.js';
+	import { btnDanger, btnPrimary, btnSecondary, card, h1, h2, input, label } from '#lib/ui.js';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	let panel = $state<'payment' | 'credit' | null>(null);
+
+	const TYPE_LABEL = { charge: 'Session', payment: 'Payment', credit: 'Credit', adjustment: 'Adjustment' } as const;
+
+	const done = () =>
+		({ update, result }: { update: () => Promise<void>; result: { type: string } }) => {
+			update();
+			if (result.type === 'success') panel = null;
+		};
+</script>
+
+<a href="/coach/members" class="mb-2 inline-block min-h-12 py-3 font-semibold text-blue-700">← Members</a>
+<h1 class={h1}>{data.member.full_name}</h1>
+{#if !data.member.active}<p class="mb-2 font-semibold text-slate-600">Inactive</p>{/if}
+
+<div class="mb-4"><Balance cents={data.balance_cents} size="large" /></div>
+<Flash ok={form?.ok} error={form?.error} />
+
+<div class="mb-6 grid grid-cols-2 gap-3">
+	<button class={btnPrimary} onclick={() => (panel = panel === 'payment' ? null : 'payment')}>Record payment</button>
+	<button class={btnSecondary} onclick={() => (panel = panel === 'credit' ? null : 'credit')}>Post credit</button>
+</div>
+
+{#if panel === 'payment'}
+	<form method="POST" action="?/payment" use:enhance={done} class="{card} mb-6 space-y-4">
+		<h2 class={h2}>Record payment</h2>
+		<label class="block">
+			<span class={label}>Amount ($)</span>
+			<input name="amount" inputmode="decimal" required class={input} placeholder="e.g. 80" />
+		</label>
+		<fieldset>
+			<legend class={label}>Paid by</legend>
+			<div class="grid grid-cols-2 gap-3">
+				<label class="{btnSecondary} gap-2 has-checked:border-blue-700 has-checked:bg-blue-50">
+					<input type="radio" name="method" value="cash" required class="size-5" /> Cash
+				</label>
+				<label class="{btnSecondary} gap-2 has-checked:border-blue-700 has-checked:bg-blue-50">
+					<input type="radio" name="method" value="transfer" class="size-5" /> Bank transfer
+				</label>
+			</div>
+		</fieldset>
+		<label class="block"><span class={label}>Note (optional)</span><input name="note" class={input} /></label>
+		<button class="{btnPrimary} w-full">Save payment</button>
+	</form>
+{:else if panel === 'credit'}
+	<form method="POST" action="?/credit" use:enhance={done} class="{card} mb-6 space-y-4">
+		<h2 class={h2}>Post credit</h2>
+		<p class="text-base text-slate-600">Takes the amount off what they owe, e.g. coaching pay or food they bought for you.</p>
+		<label class="block">
+			<span class={label}>Amount ($)</span>
+			<input name="amount" inputmode="decimal" required class={input} placeholder="e.g. 16.67" />
+		</label>
+		<label class="block">
+			<span class={label}>What it's for</span>
+			<input name="note" required class={input} placeholder="Bought food for coach" />
+		</label>
+		<button class="{btnPrimary} w-full">Save credit</button>
+	</form>
+{/if}
+
+<section class="mb-8">
+	<h2 class={h2}>History</h2>
+	<ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+		{#each data.history as e (e.id)}
+			<li class="flex items-start justify-between gap-3 p-3">
+				<div>
+					<div class="font-semibold">
+						{TYPE_LABEL[e.type]}{e.payment_method ? ` (${e.payment_method === 'cash' ? 'cash' : 'bank transfer'})` : ''}
+					</div>
+					<div class="text-base text-slate-600">
+						{#if e.session_starts_at}{formatSession(e.session_starts_at)} ·{/if}
+						recorded {formatDate(e.created_at)}
+					</div>
+					{#if e.note}<div class="text-base">{e.note}</div>{/if}
+				</div>
+				<div class="text-right whitespace-nowrap">
+					<div class="font-semibold">{e.amount_cents > 0 ? '+' : '−'}{formatCents(Math.abs(e.amount_cents))}</div>
+					<div class="text-sm text-slate-600">balance {formatCents(e.balance_after)}</div>
+				</div>
+			</li>
+		{:else}
+			<li class="p-3 text-slate-600">Nothing yet.</li>
+		{/each}
+	</ul>
+</section>
+
+<section class="{card} mb-6">
+	<h2 class={h2}>Pricing</h2>
+	<form method="POST" action="?/pricing" use:enhance class="space-y-4">
+		<label class="block">
+			<span class={label}>Rate per session ($)</span>
+			<input
+				name="rate"
+				inputmode="decimal"
+				required
+				class={input}
+				value={data.pricing ? (data.pricing.rate_cents / 100).toFixed(2) : ''}
+			/>
+		</label>
+		<label class="flex min-h-12 items-center gap-3">
+			<input type="checkbox" name="weekly_deal" checked={data.pricing?.weekly_deal ?? false} class="size-6 rounded" />
+			<span>4-for-5 weekly deal (all 4 weekday sessions attended → Saturday free)</span>
+		</label>
+		<button class={btnPrimary}>Save pricing</button>
+	</form>
+</section>
+
+<section class="{card} mb-6">
+	<h2 class={h2}>Details</h2>
+	<form method="POST" action="?/details" use:enhance class="space-y-4">
+		<label class="block"><span class={label}>Name</span><input name="full_name" required class={input} value={data.member.full_name} /></label>
+		<label class="block"><span class={label}>Phone</span><input name="phone" type="tel" class={input} value={data.member.phone ?? ''} /></label>
+		<button class={btnPrimary}>Save details</button>
+	</form>
+	{#if data.squads.length}
+		<p class="mt-4 text-base">Squads: {data.squads.map((s) => s.name).join(', ')}</p>
+	{/if}
+</section>
+
+<section class="{card} mb-6">
+	<h2 class={h2}>Login</h2>
+	{#if data.member.user_id}
+		<p class="mb-3">Linked to {data.linkedProfile?.email ?? 'an account'}.</p>
+		<form method="POST" action="?/unlink" use:enhance>
+			<button class={btnDanger}>Unlink account</button>
+		</form>
+	{:else if data.unlinkedProfiles.length}
+		<form method="POST" action="?/link" use:enhance class="space-y-4">
+			<label class="block">
+				<span class={label}>Link a sign-up to this member</span>
+				<select name="user_id" required class={input}>
+					<option value="">Choose an account</option>
+					{#each data.unlinkedProfiles as p (p.user_id)}
+						<option value={p.user_id}>{p.full_name ? `${p.full_name} — ` : ''}{p.email}</option>
+					{/each}
+				</select>
+			</label>
+			<button class={btnPrimary}>Link account</button>
+		</form>
+	{:else}
+		<p class="text-slate-600">No login. When they sign up on the website, you can link their account here.</p>
+	{/if}
+</section>
+
+<form method="POST" action="?/active" use:enhance class="mb-8">
+	<input type="hidden" name="active" value={String(!data.member.active)} />
+	<button class={data.member.active ? btnDanger : btnSecondary}>
+		{data.member.active ? 'Deactivate member' : 'Reactivate member'}
+	</button>
+</form>

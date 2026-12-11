@@ -1,0 +1,148 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import Flash from '#lib/components/Flash.svelte';
+	import { formatDay, formatTime, STATUS_LABEL } from '#lib/format.js';
+	import { btnDanger, btnPrimary, btnSecondary, card, h1, h2, input, label } from '#lib/ui.js';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	let excusing = $state<string | null>(null);
+
+	const started = $derived(new Date(data.session.starts_at).getTime() <= Date.now());
+	const toMark = $derived(data.roster.filter((b) => b.status === 'booked').length);
+
+	const toggle = (on: boolean, tone: 'green' | 'red') =>
+		on
+			? `${btnSecondary} ${tone === 'green' ? 'border-green-700 bg-green-700 text-white hover:bg-green-800' : 'border-red-700 bg-red-700 text-white hover:bg-red-800'}`
+			: btnSecondary;
+
+	const confirmCancel = (name: string) =>
+		(({ cancel }: { cancel: () => void }) => {
+			if (!confirm(`Cancel ${name}'s booking?`)) cancel();
+		});
+</script>
+
+<a href="/coach/sessions" class="mb-2 inline-block min-h-12 py-3 font-semibold text-blue-700">← Sessions</a>
+<h1 class="{h1} mb-1">{formatDay(data.session.starts_at)}, {formatTime(data.session.starts_at)}</h1>
+<p class="mb-4 text-slate-700">
+	{[data.session.squad, data.session.location].filter(Boolean).join(' · ')}
+	{data.roster.length}/{data.session.capacity} booked{data.waitlist.length ? ` · ${data.waitlist.length} waiting` : ''}
+</p>
+<Flash ok={form?.ok} error={form?.error} />
+
+{#if started && toMark}
+	<p class="mb-4 rounded-lg border border-amber-400 bg-amber-50 p-3 font-semibold text-amber-900">{toMark} still to mark</p>
+{/if}
+
+<section class="mb-6">
+	<h2 class={h2}>Booked</h2>
+	<ul class="space-y-3">
+		{#each data.roster as b (b.id)}
+			<li class={card}>
+				<div class="mb-3 flex items-center justify-between gap-2">
+					<a href="/coach/members/{b.members?.id}" class="font-semibold text-blue-800">{b.name}</a>
+					<span class="text-base font-semibold">{STATUS_LABEL[b.status]}</span>
+				</div>
+				{#if b.status === 'excused'}
+					<p class="text-base text-slate-700">Excused: {b.excuse_reason}</p>
+				{:else}
+					<div class="grid grid-cols-2 gap-2">
+						<form method="POST" action="?/attended" use:enhance>
+							<input type="hidden" name="booking_id" value={b.id} />
+							<button class="{toggle(b.status === 'attended', 'green')} w-full" aria-pressed={b.status === 'attended'}>
+								{b.status === 'attended' ? '✓ ' : ''}Attended
+							</button>
+						</form>
+						<form method="POST" action="?/noShow" use:enhance>
+							<input type="hidden" name="booking_id" value={b.id} />
+							<button class="{toggle(b.status === 'no_show', 'red')} w-full" aria-pressed={b.status === 'no_show'}>
+								{b.status === 'no_show' ? '✗ ' : ''}No-show
+							</button>
+						</form>
+					</div>
+					{#if b.status === 'no_show'}
+						{#if excusing === b.id}
+							<form
+								method="POST"
+								action="?/excuse"
+								class="mt-3 space-y-2"
+								use:enhance={() =>
+									({ update, result }) => {
+										update();
+										if (result.type === 'success') excusing = null;
+									}}
+							>
+								<input type="hidden" name="booking_id" value={b.id} />
+								<label class="block"><span class={label}>Reason</span><input name="reason" required class={input} /></label>
+								<button class="{btnPrimary} w-full">Excuse and waive charge</button>
+							</form>
+						{:else}
+							<button class="{btnSecondary} mt-3 w-full" onclick={() => (excusing = b.id)}>Excuse no-show…</button>
+						{/if}
+					{/if}
+					{#if b.status === 'booked'}
+						<form method="POST" action="?/cancel" use:enhance={confirmCancel(b.name)} class="mt-3">
+							<input type="hidden" name="booking_id" value={b.id} />
+							<button class="{btnDanger} w-full">Cancel booking</button>
+						</form>
+					{/if}
+				{/if}
+			</li>
+		{:else}
+			<li class="text-slate-600">Nobody booked yet.</li>
+		{/each}
+	</ul>
+</section>
+
+{#if data.waitlist.length}
+	<section class="mb-6">
+		<h2 class={h2}>Waitlist</h2>
+		<ol class="space-y-2">
+			{#each data.waitlist as b, i (b.id)}
+				<li class="{card} flex items-center justify-between gap-3">
+					<span><span class="font-semibold">{i + 1}.</span> {b.name}</span>
+					<form method="POST" action="?/cancel" use:enhance={confirmCancel(b.name)}>
+						<input type="hidden" name="booking_id" value={b.id} />
+						<button class={btnSecondary}>Remove</button>
+					</form>
+				</li>
+			{/each}
+		</ol>
+	</section>
+{/if}
+
+<section class="{card} mb-6 space-y-4">
+	<h2 class={h2}>Add people</h2>
+	{#if data.squadToAdd.length}
+		<form method="POST" action="?/addSquad" use:enhance>
+			{#each data.squadToAdd as m (m.id)}<input type="hidden" name="member_id" value={m.id} />{/each}
+			<button class="{btnPrimary} w-full">Add all of {data.session.squad} ({data.squadToAdd.length})</button>
+		</form>
+	{/if}
+	{#if data.addable.length}
+		<form method="POST" action="?/add" use:enhance class="space-y-3">
+			<label class="block">
+				<span class={label}>Member</span>
+				<select name="member_id" required class={input}>
+					<option value="">Choose a member</option>
+					{#each data.addable as m (m.id)}<option value={m.id}>{m.full_name}</option>{/each}
+				</select>
+			</label>
+			<button class="{btnPrimary} w-full">Add to session</button>
+		</form>
+	{:else}
+		<p class="text-slate-600">Every active member is already on this session.</p>
+	{/if}
+	<p class="text-base text-slate-600">If the session is full, they go on the waitlist and aren't charged until they get a spot.</p>
+</section>
+
+{#if data.cancelled.length}
+	<section class="mb-6">
+		<h2 class={h2}>Cancelled</h2>
+		<ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+			{#each data.cancelled as b (b.id)}
+				<li class="flex justify-between p-3"><span>{b.name}</span><span class="text-slate-600">{STATUS_LABEL[b.status]}</span></li>
+			{/each}
+		</ul>
+	</section>
+{/if}
