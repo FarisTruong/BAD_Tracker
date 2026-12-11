@@ -47,4 +47,7 @@ npm test
 - `src/**/*.spec.ts`: app unit tests.
 - `supabase/tests/*.test.ts`: runs the real migrations in an in-memory Postgres (PGlite) with a stand-in for
   Supabase's `auth` schema, and checks constraints and RLS (for example, a member cannot read another
-  member's ledger). Needs no Docker or network.
+  member's ledger), plus the booking/cancel functions. Needs no Docker or network.
+- `supabase/tests/concurrency.test.ts`: starts a throwaway real Postgres 17 (`embedded-postgres`) and fires
+  bookings and cancellations at the same moment from separate connections, to prove two people can never
+  both get the last spot.

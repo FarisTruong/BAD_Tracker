@@ -83,6 +83,6 @@ export const actions: Actions = {
 				result.status === 'cancelled'
 					? 'Cancelled more than 24 hours ahead: not charged.'
 					: 'Late cancellation (within 24 hours): still charged.';
-			return { ok: result.promoted ? `${what} The next person on the waitlist got the spot.` : what };
+			return { ok: result.promoted_member_id ? `${what} The next person on the waitlist got the spot.` : what };
 		})
 };

@@ -1,10 +1,12 @@
-// Turns one coach action into everything that must be written, as a single `coach_post` payload.
-// Pure: the server loads the data, these decide, and the database applies it all or nothing.
-import { onCancelled, onExcused, onSpotConfirmed, type BookingRef, type BookingStatus } from './bookings';
+// Turns a coach's attendance or excuse action into everything that must be written, as a single
+// `coach_post` payload. Pure: the server loads the data, these decide, and the database applies it
+// all or nothing. Booking and cancelling go through the locked book_session / cancel_booking
+// database functions instead (supabase/migrations/*_booking_functions.sql), which follow the same rules.
+import { onExcused, type BookingRef, type BookingStatus } from './bookings';
 import type { LedgerEntry, LedgerEntryDraft } from './ledger';
 import type { MemberPricing } from './pricing';
 import { isoWeekday, weekStart } from './week';
-import { saturdayIsFree, weeklyDealOnAttendance, type WeekBooking } from './weekly-deal';
+import { weeklyDealOnAttendance, type WeekBooking } from './weekly-deal';
 
 export interface NewBooking {
 	id: string;
@@ -48,32 +50,6 @@ export interface MemberWeek {
 	entries: LedgerEntry[];
 }
 
-/** Charge for a confirmed spot, or nothing if it's a Saturday already earned through the 4-for-5 deal. */
-function spot(mw: MemberWeek, bookingId: string, startsAt: Date, timeZone: string): Pick<CoachPost, 'ledger' | 'deal_weeks'> {
-	const free = saturdayIsFree(
-		{ memberId: mw.memberId, pricing: mw.pricing, weekBookings: mw.weekBookings, appliedWeeks: mw.appliedWeeks, timeZone },
-		startsAt
-	);
-	if (free.free) return { ledger: [], deal_weeks: [{ member_id: mw.memberId, week_start: free.weekStart }] };
-	return { ledger: onSpotConfirmed({ id: bookingId, memberId: mw.memberId }, mw.pricing, mw.entries), deal_weeks: [] };
-}
-
-/** The coach adds a member to a session: booked and charged if there's room, otherwise waitlisted (free). */
-export function planAddToSession(args: {
-	bookingId: string;
-	sessionId: string;
-	sessionStartsAt: Date;
-	full: boolean;
-	member: MemberWeek;
-	timeZone: string;
-}): CoachPost {
-	const post = emptyPost();
-	const status = args.full ? 'waitlisted' : 'booked';
-	post.new_bookings.push({ id: args.bookingId, session_id: args.sessionId, member_id: args.member.memberId, status });
-	if (status === 'booked') Object.assign(post, spot(args.member, args.bookingId, args.sessionStartsAt, args.timeZone));
-	return post;
-}
-
 const MARKABLE: BookingStatus[] = ['booked', 'attended', 'no_show'];
 
 /**
@@ -115,32 +91,4 @@ export function planExcuse(args: { booking: BookingRef; reason: string; entries:
 	post.ledger.push(...onExcused(args.booking, args.reason, args.entries));
 	post.booking_updates.push({ id: args.booking.id, from_status: 'no_show', status: 'excused', excuse_reason: args.reason.trim() });
 	return post;
-}
-
-/**
- * Cancel a booking for a member. If it frees a spot in a session that hasn't started, the first person
- * on the waitlist is promoted and charged at their current rate.
- */
-export function planCancel(args: {
-	booking: BookingRef;
-	now: Date;
-	entries: LedgerEntry[];
-	nextOnWaitlist: { bookingId: string; member: MemberWeek } | null;
-	timeZone: string;
-}): { post: CoachPost; status: 'cancelled' | 'late_cancelled'; promoted: boolean } {
-	const { booking, now } = args;
-	const result = onCancelled(booking, now, args.entries);
-	const post = emptyPost();
-	post.booking_updates.push({ id: booking.id, from_status: booking.status, status: result.status, cancelled_at: now.toISOString() });
-	post.ledger.push(...result.entries);
-
-	const freesSpot = booking.status === 'booked' && booking.sessionStartsAt.getTime() > now.getTime();
-	const next = args.nextOnWaitlist;
-	if (!freesSpot || !next) return { post, status: result.status, promoted: false };
-
-	post.booking_updates.push({ id: next.bookingId, from_status: 'waitlisted', status: 'booked' });
-	const charge = spot(next.member, next.bookingId, booking.sessionStartsAt, args.timeZone);
-	post.ledger.push(...charge.ledger);
-	post.deal_weeks.push(...charge.deal_weeks);
-	return { post, status: result.status, promoted: true };
 }

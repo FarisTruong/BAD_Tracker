@@ -366,6 +366,8 @@ export type Database = {
 			};
 		};
 		Functions: {
+			book_session: { Args: { p_member_id?: string; p_session_id: string }; Returns: Json };
+			cancel_booking: { Args: { p_booking_id: string }; Returns: Json };
 			coach_post: { Args: { p: Json }; Returns: undefined };
 			current_member_id: { Args: Record<PropertyKey, never>; Returns: string };
 			generate_sessions: {

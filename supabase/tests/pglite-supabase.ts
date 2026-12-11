@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const MIGRATIONS_DIR = join(import.meta.dirname, '..', 'migrations');
 
 // Mirrors what a Supabase project provides before any user migration runs.
-const SUPABASE_BOOTSTRAP = `
+export const SUPABASE_BOOTSTRAP = `
   create role anon nologin noinherit;
   create role authenticated nologin noinherit;
   create role service_role nologin noinherit bypassrls;
@@ -34,15 +34,20 @@ const SUPABASE_BOOTSTRAP = `
   alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 `;
 
+/** The migration files in the order Supabase applies them. */
+export function migrations(): { file: string; sql: string }[] {
+	return readdirSync(MIGRATIONS_DIR)
+		.filter((f) => f.endsWith('.sql'))
+		.sort()
+		.map((file) => ({ file, sql: readFileSync(join(MIGRATIONS_DIR, file), 'utf8') }));
+}
+
 export async function createTestDb(): Promise<PGlite> {
 	const db = new PGlite();
 	await db.exec(SUPABASE_BOOTSTRAP);
-	const files = readdirSync(MIGRATIONS_DIR)
-		.filter((f) => f.endsWith('.sql'))
-		.sort();
-	for (const file of files) {
+	for (const { file, sql } of migrations()) {
 		try {
-			await db.exec(readFileSync(join(MIGRATIONS_DIR, file), 'utf8'));
+			await db.exec(sql);
 		} catch (err) {
 			throw new Error(`Migration ${file} failed: ${(err as Error).message}`);
 		}

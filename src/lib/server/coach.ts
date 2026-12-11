@@ -1,13 +1,11 @@
 // Server-side coach operations: load what the billing rules need, plan, then apply with one coach_post call.
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database, Enums } from '#lib/database.types.js';
+import type { Database } from '#lib/database.types.js';
 import {
 	CLUB_TIME_ZONE,
 	credit,
 	payment,
-	planAddToSession,
 	planAttendance,
-	planCancel,
 	planExcuse,
 	weekStart,
 	type BookingRef,
@@ -18,13 +16,19 @@ import {
 import { emptyPost } from '#lib/billing/plans.js';
 
 type Db = SupabaseClient<Database>;
-type BookingStatus = Enums<'booking_status'>;
 
 /** A problem the coach should see as a plain message. */
 export class CoachError extends Error {}
 
 const FRIENDLY: Record<string, string> = {
 	session_full: 'That session just filled up.',
+	already_booked: 'Already booked on this session.',
+	no_rate: 'Set a rate for this member before adding them to sessions.',
+	session_started: 'That session has already started.',
+	cannot_cancel: 'Only a booked or waitlisted spot can be cancelled.',
+	member_inactive: 'This member is inactive.',
+	not_allowed: "You can't change someone else's booking.",
+	no_member_record: 'Your login is not linked to a member yet. Ask the coach to link it.',
 	booking_changed: 'That booking was changed by someone else. Reload and try again.',
 	ledger_entries_one_charge_per_booking: 'That booking has already been charged.',
 	weekly_deal_applied_pkey: 'The 4-for-5 deal was already applied for that week.'
@@ -117,39 +121,25 @@ async function bookingEntries(db: Db, bookingId: string) {
 	return must(await db.from('ledger_entries').select('member_id, booking_id, type, amount_cents').eq('booking_id', bookingId));
 }
 
-const TAKES_A_SPOT: BookingStatus[] = ['booked', 'attended', 'no_show', 'excused'];
-
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
 
-/** Add a member to a session. Returns whether they got a spot or went on the waitlist. */
+type BookResult = { booking_id: string; status: 'booked' | 'waitlisted'; waitlist_position: number | null; charged_cents: number };
+export type CancelResult = {
+	status: 'cancelled' | 'late_cancelled';
+	refunded_cents: number;
+	promoted_booking_id: string | null;
+	promoted_member_id: string | null;
+};
+
+/**
+ * Add a member to a session through the locked book_session function: booked and charged if there's
+ * room, otherwise waitlisted (free).
+ */
 export async function addToSession(db: Db, sessionId: string, memberId: string): Promise<'booked' | 'waitlisted'> {
-	const session = must(await db.from('sessions').select('id, starts_at, capacity').eq('id', sessionId).single());
-	const startsAt = new Date(session.starts_at);
-	const member = await loadMemberWeek(db, memberId, startsAt);
-	const { count, error } = await db
-		.from('bookings')
-		.select('id', { count: 'exact', head: true })
-		.eq('session_id', sessionId)
-		.in('status', TAKES_A_SPOT);
-	if (error) throw new CoachError(error.message);
-
-	const plan = (full: boolean) =>
-		planAddToSession({ bookingId: crypto.randomUUID(), sessionId, sessionStartsAt: startsAt, full, member, timeZone: CLUB_TIME_ZONE });
-
-	const full = (count ?? 0) >= session.capacity;
-	try {
-		await applyPost(db, plan(full));
-		return full ? 'waitlisted' : 'booked';
-	} catch (e) {
-		// Someone took the last spot between our count and the locked check: waitlist instead.
-		if (!full && e instanceof CoachError && e.message === FRIENDLY.session_full) {
-			await applyPost(db, plan(true));
-			return 'waitlisted';
-		}
-		throw e;
-	}
+	const result = must(await db.rpc('book_session', { p_session_id: sessionId, p_member_id: memberId })) as BookResult;
+	return result.status;
 }
 
 export async function markAttendance(db: Db, bookingId: string, status: 'attended' | 'no_show') {
@@ -173,29 +163,9 @@ export async function excuseNoShow(db: Db, bookingId: string, reason: string) {
 	}
 }
 
-/** Cancel on a member's behalf; promotes the first person on the waitlist if a spot frees up. */
-export async function cancelBooking(db: Db, bookingId: string, now = new Date()) {
-	const { ref, sessionId } = await loadBooking(db, bookingId);
-	const waiting = must(
-		await db
-			.from('bookings')
-			.select('id, member_id')
-			.eq('session_id', sessionId)
-			.eq('status', 'waitlisted')
-			.order('waitlist_position')
-			.limit(1)
-	);
-	const nextOnWaitlist = waiting[0]
-		? { bookingId: waiting[0].id, member: await loadMemberWeek(db, waiting[0].member_id, ref.sessionStartsAt) }
-		: null;
-	try {
-		const result = planCancel({ booking: ref, now, entries: await bookingEntries(db, bookingId), nextOnWaitlist, timeZone: CLUB_TIME_ZONE });
-		await applyPost(db, result.post);
-		return result;
-	} catch (e) {
-		if (e instanceof CoachError) throw e;
-		throw new CoachError((e as Error).message);
-	}
+/** Cancel on a member's behalf (24h rule); the locked cancel_booking function promotes the waitlist. */
+export async function cancelBooking(db: Db, bookingId: string): Promise<CancelResult> {
+	return must(await db.rpc('cancel_booking', { p_booking_id: bookingId })) as CancelResult;
 }
 
 export async function recordPayment(db: Db, memberId: string, amountCents: number, method: PaymentMethod, note: string | null) {
