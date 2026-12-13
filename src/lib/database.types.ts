@@ -375,6 +375,10 @@ export type Database = {
 				Returns: number;
 			};
 			is_coach: { Args: Record<PropertyKey, never>; Returns: boolean };
+			session_spots: {
+				Args: { p_from: string; p_to: string };
+				Returns: { session_id: string; taken: number; waiting: number }[];
+			};
 		};
 		Enums: {
 			app_role: 'member' | 'coach';

@@ -34,7 +34,7 @@ const FRIENDLY: Record<string, string> = {
 	weekly_deal_applied_pkey: 'The 4-for-5 deal was already applied for that week.'
 };
 
-function friendly(message: string): string {
+export function friendly(message: string): string {
 	for (const [key, text] of Object.entries(FRIENDLY)) if (message.includes(key)) return text;
 	return message;
 }
@@ -42,13 +42,13 @@ function friendly(message: string): string {
 type Result = { data: unknown; error: { message: string } | null };
 
 /** Unwrap a query result that may legitimately be empty (maybeSingle). */
-function maybe<R extends Result>(result: R): R['data'] {
+export function maybe<R extends Result>(result: R): R['data'] {
 	if (result.error) throw new CoachError(friendly(result.error.message));
 	return result.data;
 }
 
 /** Unwrap a query result that must have data. */
-function must<R extends Result>(result: R): NonNullable<R['data']> {
+export function must<R extends Result>(result: R): NonNullable<R['data']> {
 	const data = maybe(result);
 	if (data === null || data === undefined) throw new CoachError('Not found. It may have been removed.');
 	return data as NonNullable<R['data']>;

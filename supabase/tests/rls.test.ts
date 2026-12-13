@@ -125,6 +125,30 @@ describe('a member can only see their own data', () => {
 	});
 });
 
+describe('spots left on a session', () => {
+	it("a member sees how many spots are taken, but not who took them", async () => {
+		await db.query(
+			`insert into public.bookings (session_id, member_id, status, waitlist_position)
+			 values ($1, $2, 'booked', null), ($1, $3, 'waitlisted', 1)`,
+			[sessionId, bobMember, danMember]
+		);
+		const r = await asUser(db, alice, async (db) => ({
+			spots: await rows<{ session_id: string; taken: number; waiting: number }>(
+				db,
+				`select * from public.session_spots(now(), now() + interval '7 days')`
+			),
+			bookings: await rows(db, `select * from public.bookings`)
+		}));
+		expect(r.spots).toEqual([{ session_id: sessionId, taken: 1, waiting: 1 }]);
+		expect(r.bookings).toEqual([]);
+	});
+	it('anonymous visitors cannot call it', async () => {
+		await expect(
+			asUser(db, anon, (db) => db.query(`select * from public.session_spots(now(), now() + interval '1 day')`))
+		).rejects.toThrow(/permission denied/);
+	});
+});
+
 describe('a member cannot write money, attendance or roles', () => {
 	it('cannot post a ledger entry', async () => {
 		await expect(
