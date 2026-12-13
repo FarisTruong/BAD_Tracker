@@ -121,8 +121,28 @@
 		<label class="block"><span class={label}>Phone</span><input name="phone" type="tel" class={input} value={data.member.phone ?? ''} /></label>
 		<button class={btnPrimary}>Save details</button>
 	</form>
-	{#if data.squads.length}
-		<p class="mt-4 text-base">Squads: {data.squads.map((s) => s.name).join(', ')}</p>
+</section>
+
+<section class="{card} mb-6">
+	<h2 class={h2}>Squads</h2>
+	{#if data.allSquads.length}
+		{@const inSquad = new Set(data.squads.map((s) => s.id))}
+		<form method="POST" action="?/squads" use:enhance={() => ({ update }) => update({ reset: false })} class="space-y-4">
+			<fieldset>
+				<legend class="mb-2 text-base text-slate-600">Tick every squad they train with.</legend>
+				<div class="grid gap-2 sm:grid-cols-2">
+					{#each data.allSquads as sq (sq.id)}
+						<label class="flex min-h-12 items-center gap-3 rounded-lg border border-slate-200 px-3">
+							<input type="checkbox" name="squad_id" value={sq.id} checked={inSquad.has(sq.id)} class="size-6 rounded text-blue-700" />
+							<span class="font-semibold">{sq.name}</span>
+						</label>
+					{/each}
+				</div>
+			</fieldset>
+			<button class={btnPrimary}>Save squads</button>
+		</form>
+	{:else}
+		<p class="text-slate-600">No squads yet. <a href="/coach/squads" class="font-semibold text-blue-700 underline">Create one</a>.</p>
 	{/if}
 </section>
 
