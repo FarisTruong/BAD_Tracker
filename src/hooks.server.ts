@@ -39,7 +39,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (event.locals.role !== 'coach') redirect(303, '/');
 	}
 
-	return resolve(event, {
+	const response = await resolve(event, {
 		filterSerializedResponseHeaders: (name) => name === 'content-range' || name === 'x-supabase-api-version'
 	});
+	// Browser security headers for app-rendered pages (netlify.toml only covers static files).
+	response.headers.set('X-Frame-Options', 'DENY');
+	response.headers.set('X-Content-Type-Options', 'nosniff');
+	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+	return response;
 };
