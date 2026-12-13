@@ -51,3 +51,18 @@ npm test
 - `supabase/tests/concurrency.test.ts`: starts a throwaway real Postgres 17 (`embedded-postgres`) and fires
   bookings and cancellations at the same moment from separate connections, to prove two people can never
   both get the last spot.
+
+## Deploy (Netlify)
+
+The app is built for Netlify with `@sveltejs/adapter-netlify`; build settings are in `netlify.toml`.
+Every push to `main` on GitHub redeploys automatically once the site is connected.
+
+1. On netlify.com: **Add new project > Import an existing project > GitHub**, and pick this repository.
+   Netlify reads the build command and folder from `netlify.toml`.
+2. Before the first deploy, add two environment variables (Site configuration > Environment variables),
+   with the same values as your local `.env`:
+   - `PUBLIC_SUPABASE_URL`
+   - `PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+3. In Supabase: **Authentication > URL Configuration**
+   - Site URL: the Netlify address, e.g. `https://your-site.netlify.app`
+   - Redirect URLs: add `https://your-site.netlify.app/auth/confirm` (keep the localhost ones for development)
