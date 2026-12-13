@@ -54,7 +54,7 @@ npm test
 
 ## Deploy (Netlify)
 
-The app is built for Netlify with `@sveltejs/adapter-netlify`; build settings are in `netlify.toml`.
+Live at https://bad-tracker.netlify.app. The app is built for Netlify with `@sveltejs/adapter-netlify`; build settings are in `netlify.toml`.
 Every push to `main` on GitHub redeploys automatically once the site is connected.
 
 1. On netlify.com: **Add new project > Import an existing project > GitHub**, and pick this repository.
