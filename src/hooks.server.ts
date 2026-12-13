@@ -17,10 +17,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	});
 
-	// getUser() checks the token with the Auth server, so a forged cookie is never trusted.
-	const {
-		data: { user }
-	} = await event.locals.supabase.auth.getUser();
+	// getClaims() checks the login token's signature. With Supabase's asymmetric signing keys (the default
+	// for new projects) that happens right here, with no trip to the Auth server, so every page is faster.
+	// On a project still using a shared secret it asks the Auth server instead, like getUser() did.
+	// Either way a forged or expired cookie is never trusted.
+	const { data: auth } = await event.locals.supabase.auth.getClaims();
+	const claims = auth?.claims;
+	const user = claims?.sub ? { id: claims.sub, email: typeof claims.email === 'string' ? claims.email : null } : null;
 	event.locals.user = user;
 	event.locals.role = null;
 
