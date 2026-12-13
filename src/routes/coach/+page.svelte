@@ -1,32 +1,36 @@
 <script lang="ts">
 	import { formatCents, formatSession, formatTime } from '#lib/format.js';
-	import { card, h1, h2 } from '#lib/ui.js';
+	import { card, h1, h2, stat, statLabel, statValue } from '#lib/ui.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const toMark = $derived(data.unmarked.reduce((n, s) => n + s.toMark, 0));
 </script>
 
 <h1 class={h1}>Who owes</h1>
 
-{#if data.today.length}
-	<section class="mb-6">
-		<h2 class={h2}>Today</h2>
-		<ul class="space-y-2">
-			{#each data.today as s (s.id)}
-				<li>
-					<a href="/coach/sessions/{s.id}" class="{card} flex justify-between gap-3 hover:bg-slate-50">
-						<span class="font-semibold">{formatTime(s.starts_at)}{s.squad ? ` · ${s.squad}` : ''}</span>
-						<span>{s.toMark ? `${s.toMark} to mark` : `${s.booked} booked`}</span>
-					</a>
-				</li>
-			{/each}
-		</ul>
-	</section>
-{/if}
+<section class="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+	<div class={stat}>
+		<div class={statLabel}>Owed to club</div>
+		<div class="{statValue} {data.totalOwed > 0 ? 'text-red-700' : ''}">{formatCents(data.totalOwed)}</div>
+	</div>
+	<div class={stat}>
+		<div class={statLabel}>People owing</div>
+		<div class={statValue}>{data.owing.length}</div>
+	</div>
+	<div class={stat}>
+		<div class={statLabel}>Sessions today</div>
+		<div class={statValue}>{data.today.length}</div>
+	</div>
+	<div class={stat}>
+		<div class={statLabel}>To mark</div>
+		<div class={statValue}>{toMark}</div>
+	</div>
+</section>
 
 {#if data.unmarked.length}
-	<section class="mb-6 rounded-xl border border-amber-400 bg-amber-50 p-4">
-		<h2 class="mb-2 text-lg font-bold text-amber-900">Attendance not marked</h2>
+	<section class="mb-6 rounded-xl bg-amber-50 p-4">
+		<h2 class="mb-2 font-display text-lg font-bold text-amber-900">Attendance not marked</h2>
 		<ul class="space-y-1">
 			{#each data.unmarked as s (s.id)}
 				<li>
@@ -39,18 +43,34 @@
 	</section>
 {/if}
 
+{#if data.today.length}
+	<section class="mb-6">
+		<h2 class={h2}>Today</h2>
+		<ul class="space-y-2">
+			{#each data.today as s (s.id)}
+				<li>
+					<a href="/coach/sessions/{s.id}" class="{card} flex items-center justify-between gap-3 hover:bg-slate-50">
+						<span class="flex items-center gap-3">
+							<span class="font-display font-bold">{formatTime(s.starts_at)}</span>
+							{#if s.squad}<span class="font-semibold">{s.squad}</span>{/if}
+						</span>
+						<span class="text-base text-slate-600">{s.toMark ? `${s.toMark} to mark` : `${s.booked} booked`}</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
 <section>
+	<h2 class={h2}>Balances owing</h2>
 	{#if data.owing.length}
-		<p class="mb-3 text-lg">
-			<span class="font-bold">{formatCents(data.totalOwed)}</span> owed by {data.owing.length}
-			{data.owing.length === 1 ? 'person' : 'people'}
-		</p>
 		<ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
 			{#each data.owing as o (o.id)}
 				<li>
 					<a href="/coach/members/{o.id}" class="flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50">
 						<span class="font-semibold">{o.name}</span>
-						<span class="font-semibold whitespace-nowrap text-red-900">owes {formatCents(o.cents)}</span>
+						<span class="font-semibold whitespace-nowrap text-red-800">owes {formatCents(o.cents)}</span>
 					</a>
 				</li>
 			{/each}

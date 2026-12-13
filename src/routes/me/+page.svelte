@@ -3,7 +3,7 @@
 	import Balance from '#lib/components/Balance.svelte';
 	import Flash from '#lib/components/Flash.svelte';
 	import { formatCents, formatDate, formatDay, formatSession, formatTime } from '#lib/format.js';
-	import { btnDanger, card, h1, h2 } from '#lib/ui.js';
+	import { btnDanger, card, chip, h1, h2, STATUS_TONE } from '#lib/ui.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -37,8 +37,10 @@
 				<div>
 					<div class="font-semibold">{formatDay(b.starts_at)}, {formatTime(b.starts_at)} – {formatTime(b.ends_at)}</div>
 					{#if b.where}<div class="text-base text-slate-600">{b.where}</div>{/if}
-					<div class="mt-1 font-semibold">
-						{b.status === 'booked' ? 'Booked' : `On the waitlist (number ${b.waitlist_position})`}
+					<div class="mt-2">
+						<span class="{chip} {b.status === 'booked' ? STATUS_TONE.booked : STATUS_TONE.waitlisted}">
+							{b.status === 'booked' ? 'Booked' : `Waitlist #${b.waitlist_position}`}
+						</span>
 					</div>
 					{#if b.status === 'waitlisted'}
 						<div class="text-base text-slate-600">You'll get a spot automatically if someone cancels, and only pay then.</div>

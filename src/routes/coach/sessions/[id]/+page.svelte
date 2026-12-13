@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Flash from '#lib/components/Flash.svelte';
 	import { formatDay, formatTime, STATUS_LABEL } from '#lib/format.js';
-	import { btnDanger, btnPrimary, btnSecondary, card, h1, h2, input, label } from '#lib/ui.js';
+	import { btnDanger, btnPrimary, btnSecondary, card, chip, h1, h2, input, label, STATUS_TONE } from '#lib/ui.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -24,10 +24,16 @@
 
 <a href="/coach/sessions" class="mb-2 inline-block min-h-12 py-3 font-semibold text-blue-700">← Sessions</a>
 <h1 class="{h1} mb-1">{formatDay(data.session.starts_at)}, {formatTime(data.session.starts_at)}</h1>
-<p class="mb-4 text-slate-700">
-	{[data.session.squad, data.session.location].filter(Boolean).join(' · ')}
-	{data.roster.length}/{data.session.capacity} booked{data.waitlist.length ? ` · ${data.waitlist.length} waiting` : ''}
-</p>
+<p class="mb-3 text-slate-700">{[data.session.squad, data.session.location].filter(Boolean).join(' · ')}</p>
+<div class="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
+	<div class="mb-2 flex justify-between text-base">
+		<span class="font-semibold">{data.roster.length} / {data.session.capacity} booked</span>
+		{#if data.waitlist.length}<span class="text-slate-600">{data.waitlist.length} waiting</span>{/if}
+	</div>
+	<div class="h-2 rounded-full bg-slate-100" aria-hidden="true">
+		<div class="h-2 rounded-full bg-blue-700" style="width: {Math.min(100, (data.roster.length / Math.max(1, data.session.capacity)) * 100)}%"></div>
+	</div>
+</div>
 <Flash ok={form?.ok} error={form?.error} />
 
 {#if started && toMark}
@@ -41,7 +47,7 @@
 			<li class={card}>
 				<div class="mb-3 flex items-center justify-between gap-2">
 					<a href="/coach/members/{b.members?.id}" class="inline-flex min-h-12 items-center font-semibold text-blue-800 underline">{b.name}</a>
-					<span class="text-base font-semibold">{STATUS_LABEL[b.status]}</span>
+					<span class="{chip} {STATUS_TONE[b.status] ?? STATUS_TONE.booked}">{STATUS_LABEL[b.status]}</span>
 				</div>
 				{#if b.status === 'excused'}
 					<p class="text-base text-slate-700">Excused: {b.excuse_reason}</p>
@@ -141,7 +147,7 @@
 		<h2 class={h2}>Cancelled</h2>
 		<ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
 			{#each data.cancelled as b (b.id)}
-				<li class="flex justify-between p-3"><span>{b.name}</span><span class="text-slate-600">{STATUS_LABEL[b.status]}</span></li>
+				<li class="flex items-center justify-between p-3"><span>{b.name}</span><span class="{chip} {STATUS_TONE[b.status] ?? STATUS_TONE.cancelled}">{STATUS_LABEL[b.status]}</span></li>
 			{/each}
 		</ul>
 	</section>

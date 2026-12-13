@@ -8,11 +8,20 @@
 		credit: 'bg-green-50 text-green-900 border-green-300',
 		clear: 'bg-slate-50 text-slate-700 border-slate-300'
 	};
+	const big = {
+		owes: 'text-red-300',
+		credit: 'text-blue-300',
+		clear: 'text-white'
+	};
 </script>
 
-<span
-	class="inline-block rounded-lg border px-2 py-1 font-semibold whitespace-nowrap {tone[b.tone]}"
-	class:text-2xl={size === 'large'}
->
-	{b.text}
-</span>
+{#if size === 'large'}
+	<div class="rounded-2xl bg-slate-900 px-5 py-4 text-white">
+		<div class="text-sm font-medium text-slate-300">Balance</div>
+		<div class="mt-1 font-display text-3xl font-bold {big[b.tone]}">{b.text}</div>
+	</div>
+{:else}
+	<span class="inline-block rounded-full border px-3 py-1 font-semibold whitespace-nowrap {tone[b.tone]}">
+		{b.text}
+	</span>
+{/if}
