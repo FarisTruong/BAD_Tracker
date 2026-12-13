@@ -1,6 +1,7 @@
 import { attempt, check } from '#lib/server/actions.js';
-import { integer, requiredText, text } from '#lib/server/forms.js';
+import { integer, optionalDollars, requiredText, text } from '#lib/server/forms.js';
 import { CLUB_TIME_ZONE, localDate } from '#lib/billing/index.js';
+import { formatCents } from '#lib/billing/money.js';
 import { FormError } from '#lib/server/forms.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -9,7 +10,7 @@ export const load: PageServerLoad = async ({ locals: { supabase } }) => {
 	const [series, squads, upcoming] = await Promise.all([
 		supabase
 			.from('session_series')
-			.select('id, weekday, start_time, end_time, capacity, location, active, squads(name)')
+			.select('id, weekday, start_time, end_time, capacity, location, price_cents, active, squads(name)')
 			.order('weekday')
 			.order('start_time'),
 		supabase.from('squads').select('id, name').order('name'),
@@ -44,7 +45,8 @@ export const actions: Actions = {
 					end_time,
 					capacity: integer(form, 'capacity', 'the number of spots', { min: 1, max: 200 }),
 					location: text(form, 'location'),
-					squad_id: text(form, 'squad_id')
+					squad_id: text(form, 'squad_id'),
+					price_cents: optionalDollars(form, 'price', 'a price')
 				})
 			);
 			return { ok: 'Weekly session added. Now create its sessions for the coming weeks.' };
@@ -73,5 +75,23 @@ export const actions: Actions = {
 			const active = form.get('active') === 'true';
 			check(await supabase.from('session_series').update({ active }).eq('id', requiredText(form, 'series_id')));
 			return { ok: active ? 'Weekly session turned back on.' : 'Weekly session paused. Sessions already created are kept.' };
+		}),
+
+	price: ({ request, locals: { supabase } }) =>
+		attempt(async () => {
+			const form = await request.formData();
+			const id = requiredText(form, 'series_id');
+			const price_cents = optionalDollars(form, 'price', 'a price');
+			check(await supabase.from('session_series').update({ price_cents }).eq('id', id));
+			// Upcoming sessions follow the new price for anyone who books from now on. Charges already made never change.
+			check(
+				await supabase.from('sessions').update({ price_cents }).eq('series_id', id).gt('starts_at', new Date().toISOString())
+			);
+			return {
+				ok:
+					price_cents === null
+						? 'Upcoming sessions now charge each player their own rate.'
+						: `Upcoming sessions now cost ${formatCents(price_cents)} for everyone. Existing bookings keep their price.`
+			};
 		})
 };

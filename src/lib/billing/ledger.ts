@@ -39,12 +39,14 @@ export function chargeForSpot(args: {
 	memberId: string;
 	bookingId: string;
 	pricing: MemberPricing;
+	/** The session's own price for everyone, if it has one. */
+	sessionPriceCents?: Cents | null;
 	existingEntries: readonly LedgerEntry[];
 	note?: string | null;
 }): LedgerEntryDraft | null {
 	const alreadyCharged = args.existingEntries.some((e) => e.booking_id === args.bookingId && e.type === 'charge');
 	if (alreadyCharged) return null;
-	const amount = sessionPriceCents(args.pricing);
+	const amount = sessionPriceCents(args.pricing, args.sessionPriceCents ?? null);
 	if (amount === 0) return null;
 	return {
 		member_id: args.memberId,

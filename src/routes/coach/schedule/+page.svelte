@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Flash from '#lib/components/Flash.svelte';
-	import { formatClock, formatDay, WEEKDAY_NAMES } from '#lib/format.js';
+	import { formatCents, formatClock, formatDay, WEEKDAY_NAMES } from '#lib/format.js';
 	import { btnPrimary, btnSecondary, card, h1, h2, input, label } from '#lib/ui.js';
 	import type { PageProps } from './$types';
 
@@ -38,6 +38,11 @@
 		<label class="block"><span class={label}>Spots</span><input name="capacity" type="number" min="1" required class={input} /></label>
 		<label class="block"><span class={label}>Location (optional)</span><input name="location" class={input} /></label>
 		<label class="block">
+			<span class={label}>Price for everyone ($, optional)</span>
+			<input name="price" inputmode="decimal" class={input} placeholder="Blank = each player's own rate" />
+			<span class="mt-1 block text-base text-slate-600">For sessions like Friday night where everyone pays the same.</span>
+		</label>
+		<label class="block">
 			<span class={label}>Squad (optional)</span>
 			<select name="squad_id" class={input}>
 				<option value="">No squad</option>
@@ -63,6 +68,7 @@
 				</div>
 				<div class="text-base text-slate-600">
 					{s.capacity} spots{s.location ? ` · ${s.location}` : ''}{s.squads ? ` · ${s.squads.name}` : ''}
+					· {s.price_cents === null ? "each player's own rate" : `everyone pays ${formatCents(s.price_cents)}`}
 				</div>
 				<div class="text-base">
 					{s.last_session ? `Sessions created up to ${formatDay(s.last_session)}` : 'No upcoming sessions created'}
@@ -75,6 +81,20 @@
 					<button class="{btnPrimary} flex-1">Create sessions</button>
 				</form>
 			{/if}
+			<form method="POST" action="?/price" use:enhance={() => ({ update }) => update({ reset: false })} class="flex items-end gap-3">
+				<input type="hidden" name="series_id" value={s.id} />
+				<label class="flex-1">
+					<span class={label}>Price for everyone ($)</span>
+					<input
+						name="price"
+						inputmode="decimal"
+						class={input}
+						placeholder="Blank = own rate"
+						value={s.price_cents === null ? '' : (s.price_cents / 100).toFixed(2)}
+					/>
+				</label>
+				<button class={btnSecondary}>Save price</button>
+			</form>
 			<form method="POST" action="?/toggle" use:enhance>
 				<input type="hidden" name="series_id" value={s.id} />
 				<input type="hidden" name="active" value={String(!s.active)} />

@@ -48,6 +48,7 @@ A responsive web app for my badminton coach and his club. It tracks session book
 Trainees pay different amounts, so pricing is per member, not global.
 
 1. **Per-member rate.** Each member has their own session rate.
+   - **Session price overrides it.** A session can have one price for everyone (`sessions.price_cents`, e.g. Friday night $50 whatever your usual rate). Null means each player pays their own rate. A weekly series can carry a price that its sessions copy; changing a series price updates its upcoming sessions. Like rates, the price is locked into the charge at booking, so changing it never affects existing bookings. The 4-for-5 deal still makes a Saturday free.
 2. **Coaching deductions.** Some trainees also coach for him. Their coaching pay is posted as a credit against what they owe.
    - Each coach has a usual hourly coaching rate (`member_pricing.coaching_rate_cents`, null if they don't coach). The rate can be changed for an individual session when they're added as its coach.
    - Pay is always the full session length × the hourly rate, rounded to the cent. A session can have several coaches, each paid their own rate.

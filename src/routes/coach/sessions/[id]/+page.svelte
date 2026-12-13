@@ -53,6 +53,29 @@
 	<p class="mb-4 rounded-lg border border-amber-400 bg-amber-50 p-3 font-semibold text-amber-900">{toMark} still to mark</p>
 {/if}
 
+<form method="POST" action="?/price" use:enhance={() => ({ update }) => update({ reset: false })} class="{card} mb-6 space-y-3">
+	<h2 class="{h2} mb-0">Price</h2>
+	<p class="text-base text-slate-700">
+		{data.session.price_cents === null
+			? "Each player pays their own rate."
+			: `Everyone pays ${formatCents(data.session.price_cents)}.`}
+	</p>
+	<div class="flex items-end gap-3">
+		<label class="flex-1">
+			<span class={label}>Price for everyone ($)</span>
+			<input
+				name="price"
+				inputmode="decimal"
+				class={input}
+				placeholder="Blank = own rate"
+				value={data.session.price_cents === null ? '' : (data.session.price_cents / 100).toFixed(2)}
+			/>
+		</label>
+		<button class={btnSecondary}>Save price</button>
+	</div>
+	<p class="text-base text-slate-600">Only affects people booked from now on. Existing bookings keep their price.</p>
+</form>
+
 <section class="{card} mb-6 space-y-3">
 	<h2 class="{h2} mb-0">Coaches</h2>
 	{#if data.coaches.length}

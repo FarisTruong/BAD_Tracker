@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatDay, formatTime } from '#lib/format.js';
+	import { formatCents, formatDay, formatTime } from '#lib/format.js';
 	import { card, h1 } from '#lib/ui.js';
 	import type { PageProps } from './$types';
 
@@ -33,6 +33,7 @@
 					<span>
 						<span class="block font-semibold">{formatTime(s.starts_at)} – {formatTime(s.ends_at)}</span>
 						<span class="block text-base text-slate-600">{[s.squad, s.location].filter(Boolean).join(' · ') || 'Session'}</span>
+						{#if s.price_cents !== null}<span class="block text-base font-semibold">Everyone {formatCents(s.price_cents)}</span>{/if}
 					</span>
 					<span class="text-right text-base">
 						<span class="block font-semibold">{s.taken}/{s.capacity} booked</span>

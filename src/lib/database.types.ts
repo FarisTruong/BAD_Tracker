@@ -186,6 +186,7 @@ export type Database = {
 			};
 			session_series: {
 				Row: {
+					price_cents: number | null;
 					active: boolean;
 					capacity: number;
 					created_at: string;
@@ -197,6 +198,7 @@ export type Database = {
 					weekday: number;
 				};
 				Insert: {
+					price_cents?: number | null;
 					active?: boolean;
 					capacity: number;
 					created_at?: string;
@@ -208,6 +210,7 @@ export type Database = {
 					weekday: number;
 				};
 				Update: {
+					price_cents?: number | null;
 					active?: boolean;
 					capacity?: number;
 					created_at?: string;
@@ -230,6 +233,7 @@ export type Database = {
 			};
 			sessions: {
 				Row: {
+					price_cents: number | null;
 					capacity: number;
 					created_at: string;
 					ends_at: string;
@@ -240,6 +244,7 @@ export type Database = {
 					starts_at: string;
 				};
 				Insert: {
+					price_cents?: number | null;
 					capacity: number;
 					created_at?: string;
 					ends_at: string;
@@ -250,6 +255,7 @@ export type Database = {
 					starts_at: string;
 				};
 				Update: {
+					price_cents?: number | null;
 					capacity?: number;
 					created_at?: string;
 					ends_at?: string;

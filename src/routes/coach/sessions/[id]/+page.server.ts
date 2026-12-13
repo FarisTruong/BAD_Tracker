@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { attempt } from '#lib/server/actions.js';
 import { optionalDollars, requiredText } from '#lib/server/forms.js';
-import { addToSession, cancelBooking, excuseNoShow, markAttendance, maybe } from '#lib/server/coach.js';
+import { addToSession, cancelBooking, CoachError, excuseNoShow, markAttendance, maybe } from '#lib/server/coach.js';
 import { formatCents } from '#lib/billing/money.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -10,7 +10,7 @@ const LIVE = ['booked', 'waitlisted', 'attended', 'no_show', 'excused'];
 export const load: PageServerLoad = async ({ params, locals: { supabase } }) => {
 	const session = await supabase
 		.from('sessions')
-		.select('id, starts_at, ends_at, capacity, location, squad_id, squads(name)')
+		.select('id, starts_at, ends_at, capacity, location, price_cents, squad_id, squads(name)')
 		.eq('id', params.id)
 		.maybeSingle();
 	if (!session.data) error(404, 'Session not found');
@@ -56,6 +56,19 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 };
 
 export const actions: Actions = {
+	price: ({ request, params, locals: { supabase } }) =>
+		attempt(async () => {
+			const price_cents = optionalDollars(await request.formData(), 'price', 'a price');
+			const r = await supabase.from('sessions').update({ price_cents }).eq('id', params.id);
+			if (r.error) throw new CoachError(r.error.message);
+			return {
+				ok:
+					price_cents === null
+						? 'This session now charges each player their own rate.'
+						: `This session now costs ${formatCents(price_cents)} for everyone. Existing bookings keep their price.`
+			};
+		}),
+
 	addCoach: ({ request, params, locals: { supabase } }) =>
 		attempt(async () => {
 			const form = await request.formData();
