@@ -10,7 +10,7 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 	const member = await supabase.from('members').select('id, full_name, phone, active, user_id').eq('id', params.id).maybeSingle();
 	if (!member.data) error(404, 'Member not found');
 
-	const [pricing, ledger, profiles, linkedMembers, squads] = await Promise.all([
+	const [pricing, ledger, profiles, linkedMembers, squads, allSquads] = await Promise.all([
 		supabase.from('member_pricing').select('rate_cents, weekly_deal').eq('member_id', params.id).maybeSingle(),
 		supabase
 			.from('ledger_entries')
@@ -19,7 +19,8 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 			.order('created_at'),
 		supabase.from('profiles').select('user_id, email, full_name, role').order('created_at', { ascending: false }),
 		supabase.from('members').select('user_id').not('user_id', 'is', null),
-		supabase.from('squad_members').select('squads(id, name)').eq('member_id', params.id)
+		supabase.from('squad_members').select('squads(id, name)').eq('member_id', params.id),
+		supabase.from('squads').select('id, name').order('name')
 	]);
 
 	// Running balance, oldest first, then show newest first.
@@ -41,7 +42,8 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 		history,
 		linkedProfile: allProfiles.find((p) => p.user_id === member.data!.user_id) ?? null,
 		unlinkedProfiles: allProfiles.filter((p) => !taken.has(p.user_id)),
-		squads: (squads.data ?? []).flatMap((s) => (s.squads ? [s.squads] : []))
+		squads: (squads.data ?? []).flatMap((s) => (s.squads ? [s.squads] : [])),
+		allSquads: allSquads.data ?? []
 	};
 };
 
@@ -51,6 +53,22 @@ async function balanceText(supabase: App.Locals['supabase'], memberId: string) {
 }
 
 export const actions: Actions = {
+	squads: ({ request, params, locals: { supabase } }) =>
+		attempt(async () => {
+			const chosen = new Set((await request.formData()).getAll('squad_id').map(String));
+			const current = await supabase.from('squad_members').select('squad_id').eq('member_id', params.id);
+			check(current);
+			const had = new Set((current.data ?? []).map((r) => r.squad_id));
+			const add = [...chosen].filter((id) => !had.has(id));
+			const remove = [...had].filter((id) => !chosen.has(id));
+			if (add.length) {
+				check(await supabase.from('squad_members').insert(add.map((squad_id) => ({ squad_id, member_id: params.id }))));
+			}
+			if (remove.length) {
+				check(await supabase.from('squad_members').delete().eq('member_id', params.id).in('squad_id', remove));
+			}
+			return { ok: chosen.size ? `Squads saved (${chosen.size}).` : 'Removed from all squads.' };
+		}),
 	details: ({ request, params, locals: { supabase } }) =>
 		attempt(async () => {
 			const form = await request.formData();
