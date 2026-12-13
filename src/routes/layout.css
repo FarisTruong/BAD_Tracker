@@ -1,2 +1,76 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/forms';
+
+/*
+ * Club Tracker look: dark ink, court green, warm clay for money owed.
+ * The existing utility names are remapped so every screen picks up the palette:
+ *   blue  -> court green (primary actions, links, active tabs)
+ *   slate -> green-grey neutrals
+ *   red   -> clay orange (money owed, no-shows, destructive actions)
+ *   amber -> clay orange tints (things that need attention)
+ */
+@theme {
+	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+	--font-display: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+	--color-blue-50: #e5f4ec;
+	--color-blue-100: #ccebda;
+	--color-blue-200: #a3dbbe;
+	--color-blue-300: #7fd3a6;
+	--color-blue-400: #4db582;
+	--color-blue-500: #2a9a66;
+	--color-blue-600: #1f8255;
+	--color-blue-700: #176b47;
+	--color-blue-800: #0f4d33;
+	--color-blue-900: #0b3a27;
+	--color-blue-950: #062317;
+
+	--color-slate-50: #f4f5f2;
+	--color-slate-100: #eceeeb;
+	--color-slate-200: #dde1de;
+	--color-slate-300: #c9cfcb;
+	--color-slate-400: #a9b1ac;
+	--color-slate-500: #7a847f;
+	--color-slate-600: #5b6560;
+	--color-slate-700: #4a5250;
+	--color-slate-800: #2b3134;
+	--color-slate-900: #15191b;
+	--color-slate-950: #0c0f10;
+
+	--color-red-50: #fff1e6;
+	--color-red-100: #fde7d7;
+	--color-red-200: #fad0b2;
+	--color-red-300: #f2b088;
+	--color-red-400: #e48a55;
+	--color-red-500: #cf6a2c;
+	--color-red-600: #b8561a;
+	--color-red-700: #a8470b;
+	--color-red-800: #8a3a08;
+	--color-red-900: #6e2e07;
+	--color-red-950: #3d1903;
+
+	--color-amber-50: #fff1e6;
+	--color-amber-100: #fde7d7;
+	--color-amber-200: #fad0b2;
+	--color-amber-300: #f2b088;
+	--color-amber-400: #f2b088;
+	--color-amber-500: #cf6a2c;
+	--color-amber-600: #b8561a;
+	--color-amber-700: #a8470b;
+	--color-amber-800: #8a3a08;
+	--color-amber-900: #6e2e07;
+	--color-amber-950: #3d1903;
+
+	--color-ink: #15191b;
+	--color-court: #176b47;
+	--color-court-light: #7fd3a6;
+}
+
+@layer base {
+	h1,
+	h2,
+	h3 {
+		font-family: var(--font-display);
+		letter-spacing: -0.01em;
+	}
+}

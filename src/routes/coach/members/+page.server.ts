@@ -4,14 +4,16 @@ import { formatCents } from '#lib/billing/money.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals: { supabase } }) => {
-	const [members, balances, pricing] = await Promise.all([
+	const [members, balances, pricing, squads] = await Promise.all([
 		supabase.from('members').select('id, full_name, phone, active, user_id').order('full_name'),
 		supabase.from('member_balances').select('member_id, balance_cents'),
-		supabase.from('member_pricing').select('member_id, rate_cents, weekly_deal')
+		supabase.from('member_pricing').select('member_id, rate_cents, weekly_deal'),
+		supabase.from('squads').select('id, name').order('name')
 	]);
 	const balanceOf = new Map((balances.data ?? []).map((b) => [b.member_id, b.balance_cents ?? 0]));
 	const pricingOf = new Map((pricing.data ?? []).map((p) => [p.member_id, p]));
 	return {
+		squads: squads.data ?? [],
 		members: (members.data ?? []).map((m) => ({
 			...m,
 			balance_cents: balanceOf.get(m.id) ?? 0,
@@ -38,6 +40,14 @@ export const actions: Actions = {
 					.from('member_pricing')
 					.insert({ member_id: member.data!.id, rate_cents: rate, weekly_deal: checkbox(form, 'weekly_deal') })
 			);
+			const squadIds = form.getAll('squad_id').map(String);
+			if (squadIds.length) {
+				check(
+					await supabase
+						.from('squad_members')
+						.insert(squadIds.map((squad_id) => ({ squad_id, member_id: member.data!.id })))
+				);
+			}
 			return { ok: `Added ${full_name} at ${formatCents(rate)} a session.` };
 		})
 };

@@ -43,6 +43,19 @@
 			<input type="checkbox" name="weekly_deal" class="size-6 rounded" />
 			<span>On the 4-for-5 weekly deal</span>
 		</label>
+		{#if data.squads.length}
+			<fieldset>
+				<legend class={label}>Squads (tick all that apply)</legend>
+				<div class="grid gap-2 sm:grid-cols-2">
+					{#each data.squads as sq (sq.id)}
+						<label class="flex min-h-12 items-center gap-3 rounded-lg border border-slate-200 px-3">
+							<input type="checkbox" name="squad_id" value={sq.id} class="size-6 rounded text-blue-700" />
+							<span class="font-semibold">{sq.name}</span>
+						</label>
+					{/each}
+				</div>
+			</fieldset>
+		{/if}
 		<p class="text-base text-slate-600">No login needed. If they sign up later, link their account on their page.</p>
 		<div class="flex gap-3">
 			<button class={btnPrimary}>Add member</button>

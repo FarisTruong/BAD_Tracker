@@ -18,15 +18,15 @@
 		<p>Ask your coach to link it. Once they do, you'll see your balance, history and bookings here, and you can book sessions.</p>
 	</div>
 {:else}
-	<nav aria-label="Member" class="mb-6 grid grid-cols-2 gap-2">
+	<nav aria-label="Member" class="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-slate-900 p-1.5">
 		{#each tabs as t (t.href)}
 			{@const on = page.url.pathname === t.href}
 			<a
 				href={t.href}
 				aria-current={on ? 'page' : undefined}
-				class="min-h-12 rounded-lg border px-4 py-3 text-center font-semibold {on
-					? 'border-blue-700 bg-blue-700 text-white'
-					: 'border-slate-400 bg-white text-slate-900'}">{t.label}</a
+				class="min-h-12 rounded-lg px-4 py-3 text-center font-semibold {on
+					? 'bg-blue-300 text-slate-900'
+					: 'text-slate-200 hover:bg-slate-800'}">{t.label}</a
 			>
 		{/each}
 	</nav>
