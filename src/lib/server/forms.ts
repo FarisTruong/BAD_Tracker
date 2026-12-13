@@ -23,6 +23,11 @@ export function dollars(form: FormData, name: string, label = 'an amount'): numb
 	return cents;
 }
 
+/** An optional dollar amount: blank means null. */
+export function optionalDollars(form: FormData, name: string, label = 'an amount'): number | null {
+	return String(form.get(name) ?? '').trim() ? dollars(form, name, label) : null;
+}
+
 export function integer(form: FormData, name: string, label = name, { min = 1, max = 1000 } = {}): number {
 	const n = Number(form.get(name));
 	if (!Number.isInteger(n) || n < min || n > max) throw new FormError(`Enter ${label} from ${min} to ${max}.`);

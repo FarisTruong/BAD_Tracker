@@ -14,7 +14,7 @@ export default defineConfig({
 			},
 
 			// Deployed on Netlify (free plan allows commercial use). Settings live in netlify.toml.
-			adapter: adapter()
+			adapter: adapter({ edge: true })
 		})
 	],
 	test: {

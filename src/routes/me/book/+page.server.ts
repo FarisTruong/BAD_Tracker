@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ parent, locals: { supabase } }) => 
 	const [sessions, spots, mine] = await Promise.all([
 		supabase
 			.from('sessions')
-			.select('id, starts_at, ends_at, capacity, location, squads(name)')
+			.select('id, starts_at, ends_at, capacity, location, price_cents, squads(name)')
 			.gte('starts_at', from.toISOString())
 			.lt('starts_at', to.toISOString())
 			.order('starts_at'),
@@ -35,6 +35,7 @@ export const load: PageServerLoad = async ({ parent, locals: { supabase } }) => 
 			starts_at: s.starts_at,
 			ends_at: s.ends_at,
 			where: [s.squads?.name, s.location].filter(Boolean).join(' · '),
+			price_cents: s.price_cents,
 			spotsLeft: Math.max(0, s.capacity - (spotsOf.get(s.id)?.taken ?? 0)),
 			waiting: spotsOf.get(s.id)?.waiting ?? 0,
 			mine: mineOf.get(s.id) ?? null

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Flash from '#lib/components/Flash.svelte';
-	import { formatDay, formatTime } from '#lib/format.js';
+	import { formatCents, formatDay, formatTime } from '#lib/format.js';
 	import { btnPrimary, btnSecondary, card, h1 } from '#lib/ui.js';
 	import type { PageProps } from './$types';
 
@@ -30,6 +30,7 @@
 					<div>
 						<div class="font-semibold">{formatTime(s.starts_at)} – {formatTime(s.ends_at)}</div>
 						{#if s.where}<div class="text-base text-slate-600">{s.where}</div>{/if}
+						{#if s.price_cents !== null}<div class="text-base font-semibold">{formatCents(s.price_cents)} for everyone</div>{/if}
 					</div>
 					<div class="text-right text-base font-semibold">
 						{#if s.spotsLeft > 0}

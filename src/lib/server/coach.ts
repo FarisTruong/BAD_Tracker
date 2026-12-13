@@ -31,7 +31,12 @@ const FRIENDLY: Record<string, string> = {
 	no_member_record: 'Your login is not linked to a member yet. Ask the coach to link it.',
 	booking_changed: 'That booking was changed by someone else. Reload and try again.',
 	ledger_entries_one_charge_per_booking: 'That booking has already been charged.',
-	weekly_deal_applied_pkey: 'The 4-for-5 deal was already applied for that week.'
+	weekly_deal_applied_pkey: 'The 4-for-5 deal was already applied for that week.',
+	already_coaching: 'They are already a coach on this session.',
+	coach_is_playing: 'They are booked as a player on this session. Cancel their booking first.',
+	coach_is_coaching: 'They are coaching this session, so they cannot also be booked as a player.',
+	no_coaching_rate: 'Set a coaching rate for them first, or type a rate for this session.',
+	not_coaching: 'They are not a coach on this session.'
 };
 
 export function friendly(message: string): string {

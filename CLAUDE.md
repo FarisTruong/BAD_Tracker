@@ -48,7 +48,12 @@ A responsive web app for my badminton coach and his club. It tracks session book
 Trainees pay different amounts, so pricing is per member, not global.
 
 1. **Per-member rate.** Each member has their own session rate.
+   - **Session price overrides it.** A session can have one price for everyone (`sessions.price_cents`, e.g. Friday night $50 whatever your usual rate). Null means each player pays their own rate. A weekly series can carry a price that its sessions copy; changing a series price updates its upcoming sessions. Like rates, the price is locked into the charge at booking, so changing it never affects existing bookings. The 4-for-5 deal still makes a Saturday free.
 2. **Coaching deductions.** Some trainees also coach for him. Their coaching pay is posted as a credit against what they owe.
+   - Each coach has a usual hourly coaching rate (`member_pricing.coaching_rate_cents`, null if they don't coach). The rate can be changed for an individual session when they're added as its coach.
+   - Pay is always the full session length × the hourly rate, rounded to the cent. A session can have several coaches, each paid their own rate.
+   - The credit is posted as soon as they're added as a coach (everyone settles up at the end of the week), and recorded in `session_coaches`. Removing them reverses it with an adjustment. Changing their usual rate later never changes past pay.
+   - A person can't coach and play in the same session (enforced in the database both ways).
 3. **4-for-5 weekly deal.** Some long-time students are on a deal: if they attend all 4 weekday sessions in a week, that week's Saturday session is free. This is a per-member setting, off by default. The Saturday is only free if all 4 weekday sessions that week were actually attended.
 4. **No standing discounts.** There are no percentage or per-session discounts. A member who pays less simply has a lower rate. One-off reductions are credits with a note: for example, if a trainee buys food for the coach (say $16.67), that amount is credited to the buyer's balance.
 5. **Time zone.** The club is in Melbourne/Sydney time (`Australia/Melbourne`). Session days and weeks (Monday to Sunday) are worked out in that zone, not UTC.

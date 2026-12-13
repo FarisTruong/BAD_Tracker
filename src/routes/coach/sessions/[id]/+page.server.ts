@@ -1,7 +1,8 @@
 import { error } from '@sveltejs/kit';
 import { attempt } from '#lib/server/actions.js';
-import { requiredText } from '#lib/server/forms.js';
-import { addToSession, cancelBooking, excuseNoShow, markAttendance } from '#lib/server/coach.js';
+import { optionalDollars, requiredText } from '#lib/server/forms.js';
+import { addToSession, cancelBooking, CoachError, excuseNoShow, markAttendance, maybe } from '#lib/server/coach.js';
+import { formatCents } from '#lib/billing/money.js';
 import type { Actions, PageServerLoad } from './$types';
 
 const LIVE = ['booked', 'waitlisted', 'attended', 'no_show', 'excused'];
@@ -9,12 +10,12 @@ const LIVE = ['booked', 'waitlisted', 'attended', 'no_show', 'excused'];
 export const load: PageServerLoad = async ({ params, locals: { supabase } }) => {
 	const session = await supabase
 		.from('sessions')
-		.select('id, starts_at, ends_at, capacity, location, squad_id, squads(name)')
+		.select('id, starts_at, ends_at, capacity, location, price_cents, squad_id, squads(name)')
 		.eq('id', params.id)
 		.maybeSingle();
 	if (!session.data) error(404, 'Session not found');
 
-	const [bookings, members, squadMembers] = await Promise.all([
+	const [bookings, members, squadMembers, coaches, coachRates] = await Promise.all([
 		supabase
 			.from('bookings')
 			.select('id, status, waitlist_position, excuse_reason, members(id, full_name)')
@@ -23,24 +24,73 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 		supabase.from('members').select('id, full_name').eq('active', true).order('full_name'),
 		session.data.squad_id
 			? supabase.from('squad_members').select('member_id').eq('squad_id', session.data.squad_id)
-			: Promise.resolve({ data: [] as { member_id: string }[] })
+			: Promise.resolve({ data: [] as { member_id: string }[] }),
+		supabase
+			.from('session_coaches')
+			.select('member_id, minutes, hourly_rate_cents, pay_cents, members(full_name)')
+			.eq('session_id', params.id)
+			.order('created_at'),
+		supabase.from('member_pricing').select('member_id, coaching_rate_cents').not('coaching_rate_cents', 'is', null)
 	]);
 
 	const all = (bookings.data ?? []).map((b) => ({ ...b, name: b.members?.full_name ?? 'Unknown' }));
 	const here = new Set(all.filter((b) => LIVE.includes(b.status)).map((b) => b.members?.id));
 	const squadIds = new Set((squadMembers.data ?? []).map((m) => m.member_id));
+	const coachIds = new Set((coaches.data ?? []).map((c) => c.member_id));
+	const rateOf = new Map((coachRates.data ?? []).map((r) => [r.member_id, r.coaching_rate_cents]));
 
 	return {
 		session: { ...session.data, squad: session.data.squads?.name ?? null },
 		roster: all.filter((b) => ['booked', 'attended', 'no_show', 'excused'].includes(b.status)),
 		waitlist: all.filter((b) => b.status === 'waitlisted').sort((a, b) => (a.waitlist_position ?? 0) - (b.waitlist_position ?? 0)),
 		cancelled: all.filter((b) => b.status === 'cancelled' || b.status === 'late_cancelled'),
-		addable: (members.data ?? []).filter((m) => !here.has(m.id)),
-		squadToAdd: (members.data ?? []).filter((m) => squadIds.has(m.id) && !here.has(m.id))
+		addable: (members.data ?? []).filter((m) => !here.has(m.id) && !coachIds.has(m.id)),
+		squadToAdd: (members.data ?? []).filter((m) => squadIds.has(m.id) && !here.has(m.id) && !coachIds.has(m.id)),
+		coaches: (coaches.data ?? []).map((c) => ({ ...c, name: c.members?.full_name ?? 'Unknown' })),
+		// Anyone active can coach; people with a usual coaching rate come first, with it filled in.
+		coachable: (members.data ?? [])
+			.filter((m) => !here.has(m.id) && !coachIds.has(m.id))
+			.map((m) => ({ ...m, rate_cents: rateOf.get(m.id) ?? null }))
+			.sort((a, b) => Number(b.rate_cents !== null) - Number(a.rate_cents !== null) || a.full_name.localeCompare(b.full_name))
 	};
 };
 
 export const actions: Actions = {
+	price: ({ request, params, locals: { supabase } }) =>
+		attempt(async () => {
+			const price_cents = optionalDollars(await request.formData(), 'price', 'a price');
+			const r = await supabase.from('sessions').update({ price_cents }).eq('id', params.id);
+			if (r.error) throw new CoachError(r.error.message);
+			return {
+				ok:
+					price_cents === null
+						? 'This session now charges each player their own rate.'
+						: `This session now costs ${formatCents(price_cents)} for everyone. Existing bookings keep their price.`
+			};
+		}),
+
+	addCoach: ({ request, params, locals: { supabase } }) =>
+		attempt(async () => {
+			const form = await request.formData();
+			const member = requiredText(form, 'member_id', 'who coached');
+			const rate = optionalDollars(form, 'rate', 'an hourly rate');
+			const pay = maybe(
+				await supabase.rpc('add_session_coach', {
+					p_session_id: params.id,
+					p_member_id: member,
+					...(rate ? { p_hourly_rate_cents: rate } : {})
+				})
+			) as number;
+			return { ok: `Coach added. ${formatCents(pay)} credited to their balance.` };
+		}),
+
+	removeCoach: ({ request, params, locals: { supabase } }) =>
+		attempt(async () => {
+			const member = requiredText(await request.formData(), 'member_id');
+			const back = maybe(await supabase.rpc('remove_session_coach', { p_session_id: params.id, p_member_id: member })) as number;
+			return { ok: `Coach removed. ${formatCents(back)} coaching pay reversed.` };
+		}),
+
 	add: ({ request, params, locals: { supabase } }) =>
 		attempt(async () => {
 			const result = await addToSession(supabase, params.id, requiredText(await request.formData(), 'member_id', 'a member'));

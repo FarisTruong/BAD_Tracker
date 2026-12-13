@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { attempt, check } from '#lib/server/actions.js';
-import { checkbox, dollars, requiredText, text, FormError } from '#lib/server/forms.js';
+import { checkbox, dollars, optionalDollars, requiredText, text, FormError } from '#lib/server/forms.js';
 import { postCredit, recordPayment } from '#lib/server/coach.js';
 import { formatCents } from '#lib/billing/money.js';
 import { describeBalance } from '#lib/format.js';
@@ -10,8 +10,8 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 	const member = await supabase.from('members').select('id, full_name, phone, active, user_id').eq('id', params.id).maybeSingle();
 	if (!member.data) error(404, 'Member not found');
 
-	const [pricing, ledger, profiles, linkedMembers, squads, allSquads] = await Promise.all([
-		supabase.from('member_pricing').select('rate_cents, weekly_deal').eq('member_id', params.id).maybeSingle(),
+	const [pricing, ledger, profiles, linkedMembers, squads, allSquads, coached] = await Promise.all([
+		supabase.from('member_pricing').select('rate_cents, weekly_deal, coaching_rate_cents').eq('member_id', params.id).maybeSingle(),
 		supabase
 			.from('ledger_entries')
 			.select('id, type, amount_cents, payment_method, note, created_at, bookings(sessions(starts_at))')
@@ -20,7 +20,11 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 		supabase.from('profiles').select('user_id, email, full_name, role').order('created_at', { ascending: false }),
 		supabase.from('members').select('user_id').not('user_id', 'is', null),
 		supabase.from('squad_members').select('squads(id, name)').eq('member_id', params.id),
-		supabase.from('squads').select('id, name').order('name')
+		supabase.from('squads').select('id, name').order('name'),
+		supabase
+			.from('session_coaches')
+			.select('session_id, minutes, hourly_rate_cents, pay_cents, sessions(starts_at, squads(name))')
+			.eq('member_id', params.id)
 	]);
 
 	// Running balance, oldest first, then show newest first.
@@ -43,7 +47,10 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 		linkedProfile: allProfiles.find((p) => p.user_id === member.data!.user_id) ?? null,
 		unlinkedProfiles: allProfiles.filter((p) => !taken.has(p.user_id)),
 		squads: (squads.data ?? []).flatMap((s) => (s.squads ? [s.squads] : [])),
-		allSquads: allSquads.data ?? []
+		allSquads: allSquads.data ?? [],
+		coached: (coached.data ?? [])
+			.map((c) => ({ ...c, starts_at: c.sessions?.starts_at ?? '', squad: c.sessions?.squads?.name ?? null }))
+			.sort((a, b) => b.starts_at.localeCompare(a.starts_at))
 	};
 };
 
@@ -92,15 +99,20 @@ export const actions: Actions = {
 		attempt(async () => {
 			const form = await request.formData();
 			const rate_cents = dollars(form, 'rate', 'a session rate');
+			const coaching_rate_cents = optionalDollars(form, 'coaching_rate', 'an hourly coaching rate');
+			if (coaching_rate_cents === 0) throw new FormError('Leave the coaching rate blank if they do not coach.');
 			check(
 				await supabase.from('member_pricing').upsert({
 					member_id: params.id,
 					rate_cents,
+					coaching_rate_cents,
 					weekly_deal: checkbox(form, 'weekly_deal'),
 					updated_at: new Date().toISOString()
 				})
 			);
-			return { ok: `Rate set to ${formatCents(rate_cents)}. Sessions already booked keep their old price.` };
+			return {
+				ok: `Rate set to ${formatCents(rate_cents)}${coaching_rate_cents ? `, coaching ${formatCents(coaching_rate_cents)}/h` : ''}. Past charges and coaching pay keep their old amounts.`
+			};
 		}),
 
 	link: ({ request, params, locals: { supabase } }) =>

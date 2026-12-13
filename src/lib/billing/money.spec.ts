@@ -30,6 +30,11 @@ describe('parseDollarsToCents', () => {
 
 describe('sessionPriceCents', () => {
 	it('is the member rate', () => expect(sessionPriceCents({ rate_cents: 2000, weekly_deal: false })).toBe(2000));
+	it('is the session price for everyone when the session has one', () => {
+		expect(sessionPriceCents({ rate_cents: 2000, weekly_deal: false }, 5000)).toBe(5000);
+		expect(sessionPriceCents({ rate_cents: 4000, weekly_deal: false }, 5000)).toBe(5000);
+		expect(sessionPriceCents({ rate_cents: 4000, weekly_deal: false }, 0)).toBe(0);
+	});
 	it('rejects bad rates', () => {
 		expect(() => sessionPriceCents({ rate_cents: 20.5, weekly_deal: false })).toThrow();
 		expect(() => sessionPriceCents({ rate_cents: -1, weekly_deal: false })).toThrow();

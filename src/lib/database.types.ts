@@ -103,18 +103,21 @@ export type Database = {
 			};
 			member_pricing: {
 				Row: {
+					coaching_rate_cents: number | null;
 					member_id: string;
 					rate_cents: number;
 					updated_at: string;
 					weekly_deal: boolean;
 				};
 				Insert: {
+					coaching_rate_cents?: number | null;
 					member_id: string;
 					rate_cents?: number;
 					updated_at?: string;
 					weekly_deal?: boolean;
 				};
 				Update: {
+					coaching_rate_cents?: number | null;
 					member_id?: string;
 					rate_cents?: number;
 					updated_at?: string;
@@ -183,6 +186,7 @@ export type Database = {
 			};
 			session_series: {
 				Row: {
+					price_cents: number | null;
 					active: boolean;
 					capacity: number;
 					created_at: string;
@@ -194,6 +198,7 @@ export type Database = {
 					weekday: number;
 				};
 				Insert: {
+					price_cents?: number | null;
 					active?: boolean;
 					capacity: number;
 					created_at?: string;
@@ -205,6 +210,7 @@ export type Database = {
 					weekday: number;
 				};
 				Update: {
+					price_cents?: number | null;
 					active?: boolean;
 					capacity?: number;
 					created_at?: string;
@@ -227,6 +233,7 @@ export type Database = {
 			};
 			sessions: {
 				Row: {
+					price_cents: number | null;
 					capacity: number;
 					created_at: string;
 					ends_at: string;
@@ -237,6 +244,7 @@ export type Database = {
 					starts_at: string;
 				};
 				Insert: {
+					price_cents?: number | null;
 					capacity: number;
 					created_at?: string;
 					ends_at: string;
@@ -247,6 +255,7 @@ export type Database = {
 					starts_at: string;
 				};
 				Update: {
+					price_cents?: number | null;
 					capacity?: number;
 					created_at?: string;
 					ends_at?: string;
@@ -269,6 +278,54 @@ export type Database = {
 						columns: ['squad_id'];
 						isOneToOne: false;
 						referencedRelation: 'squads';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			session_coaches: {
+				Row: {
+					created_at: string;
+					created_by: string | null;
+					credit_entry_id: string;
+					hourly_rate_cents: number;
+					member_id: string;
+					minutes: number;
+					pay_cents: number;
+					session_id: string;
+				};
+				Insert: {
+					created_at?: string;
+					created_by?: string | null;
+					credit_entry_id: string;
+					hourly_rate_cents: number;
+					member_id: string;
+					minutes: number;
+					pay_cents: number;
+					session_id: string;
+				};
+				Update: {
+					created_at?: string;
+					created_by?: string | null;
+					credit_entry_id?: string;
+					hourly_rate_cents?: number;
+					member_id?: string;
+					minutes?: number;
+					pay_cents?: number;
+					session_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'session_coaches_member_id_fkey';
+						columns: ['member_id'];
+						isOneToOne: false;
+						referencedRelation: 'members';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'session_coaches_session_id_fkey';
+						columns: ['session_id'];
+						isOneToOne: false;
+						referencedRelation: 'sessions';
 						referencedColumns: ['id'];
 					}
 				];
@@ -366,6 +423,11 @@ export type Database = {
 			};
 		};
 		Functions: {
+			add_session_coach: {
+				Args: { p_hourly_rate_cents?: number; p_member_id: string; p_session_id: string };
+				Returns: number;
+			};
+			remove_session_coach: { Args: { p_member_id: string; p_session_id: string }; Returns: number };
 			book_session: { Args: { p_member_id?: string; p_session_id: string }; Returns: Json };
 			cancel_booking: { Args: { p_booking_id: string }; Returns: Json };
 			coach_post: { Args: { p: Json }; Returns: undefined };
