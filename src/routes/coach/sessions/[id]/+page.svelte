@@ -1,12 +1,25 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Flash from '#lib/components/Flash.svelte';
-	import { formatDay, formatTime, STATUS_LABEL } from '#lib/format.js';
+	import { formatCents, formatDay, formatTime, STATUS_LABEL } from '#lib/format.js';
 	import { btnDanger, btnPrimary, btnSecondary, card, chip, h1, h2, input, label, STATUS_TONE } from '#lib/ui.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	let excusing = $state<string | null>(null);
+	let coachId = $state('');
+	let coachRate = $state('');
+	const pickCoach = () => {
+		const c = data.coachable.find((m) => m.id === coachId);
+		coachRate = c?.rate_cents ? (c.rate_cents / 100).toFixed(2) : '';
+	};
+	const hours = $derived(
+		(new Date(data.session.ends_at).getTime() - new Date(data.session.starts_at).getTime()) / 3_600_000
+	);
+	const confirmRemoveCoach = (name: string) =>
+		(({ cancel }: { cancel: () => void }) => {
+			if (!confirm(`Remove ${name} as a coach? Their coaching pay for this session is reversed.`)) cancel();
+		});
 
 	const started = $derived(new Date(data.session.starts_at).getTime() <= Date.now());
 	const toMark = $derived(data.roster.filter((b) => b.status === 'booked').length);
@@ -39,6 +52,65 @@
 {#if started && toMark}
 	<p class="mb-4 rounded-lg border border-amber-400 bg-amber-50 p-3 font-semibold text-amber-900">{toMark} still to mark</p>
 {/if}
+
+<section class="{card} mb-6 space-y-3">
+	<h2 class="{h2} mb-0">Coaches</h2>
+	{#if data.coaches.length}
+		<ul class="divide-y divide-slate-200">
+			{#each data.coaches as c (c.member_id)}
+				<li class="flex items-center justify-between gap-3 py-2">
+					<span>
+						<span class="font-semibold">{c.name}</span>
+						<span class="block text-base text-slate-600">
+							{c.minutes / 60} h @ {formatCents(c.hourly_rate_cents)}/h = <span class="font-semibold text-green-800">{formatCents(c.pay_cents)}</span> credited
+						</span>
+					</span>
+					<form method="POST" action="?/removeCoach" use:enhance={confirmRemoveCoach(c.name)}>
+						<input type="hidden" name="member_id" value={c.member_id} />
+						<button class={btnSecondary} aria-label="Remove {c.name} as coach">Remove</button>
+					</form>
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="text-slate-600">No coaches added yet.</p>
+	{/if}
+	{#if data.coachable.length}
+		<form
+			method="POST"
+			action="?/addCoach"
+			class="space-y-3 border-t border-slate-200 pt-3"
+			use:enhance={() =>
+				({ update, result }) => {
+					update();
+					if (result.type === 'success') {
+						coachId = '';
+						coachRate = '';
+					}
+				}}
+		>
+			<div class="grid gap-3 sm:grid-cols-[2fr_1fr]">
+				<label class="block">
+					<span class={label}>Who coached</span>
+					<select name="member_id" required class={input} bind:value={coachId} onchange={pickCoach}>
+						<option value="">Choose a coach</option>
+						{#each data.coachable as m (m.id)}
+							<option value={m.id}>{m.full_name}{m.rate_cents ? ` ($${(m.rate_cents / 100).toFixed(2)}/h)` : ''}</option>
+						{/each}
+					</select>
+				</label>
+				<label class="block">
+					<span class={label}>Rate ($/h)</span>
+					<input name="rate" inputmode="decimal" required class={input} bind:value={coachRate} placeholder="e.g. 30" />
+				</label>
+			</div>
+			<p class="text-base text-slate-600">
+				Paid for the full session ({hours} h){Number(coachRate) > 0 ? `: ${formatCents(Math.round(Math.round(Number(coachRate) * 100) * hours))}` : ''}, credited to their balance straight away.
+			</p>
+			<button class="{btnPrimary} w-full">Add coach</button>
+		</form>
+	{/if}
+</section>
 
 <section class="mb-6">
 	<h2 class={h2}>Booked</h2>

@@ -8,6 +8,7 @@
 
 	let { data, form }: PageProps = $props();
 	let panel = $state<'payment' | 'credit' | null>(null);
+	let creditNote = $state('');
 
 	const TYPE_LABEL = { charge: 'Session', payment: 'Payment', credit: 'Credit', adjustment: 'Adjustment' } as const;
 
@@ -59,12 +60,37 @@
 			<span class={label}>Amount ($)</span>
 			<input name="amount" inputmode="decimal" required class={input} placeholder="e.g. 16.67" />
 		</label>
-		<label class="block">
-			<span class={label}>What it's for</span>
-			<input name="note" required class={input} placeholder="Bought food for coach" />
-		</label>
+		<fieldset>
+			<legend class={label}>What it's for</legend>
+			<div class="mb-2 grid grid-cols-3 gap-2">
+				{#each ['Food for coach', 'Coaching', 'Other'] as kind (kind)}
+					<button type="button" class={btnSecondary} onclick={() => (creditNote = kind === 'Other' ? '' : `${kind}: `)}>{kind}</button>
+				{/each}
+			</div>
+			<input name="note" required class={input} placeholder="e.g. Food for coach: lunch at nationals" bind:value={creditNote} aria-label="What it's for" />
+		</fieldset>
 		<button class="{btnPrimary} w-full">Save credit</button>
 	</form>
+{/if}
+
+{#if data.coached.length}
+	<section class="mb-8">
+		<h2 class={h2}>Coaching</h2>
+		<ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+			{#each data.coached as c (c.session_id)}
+				<li class="flex items-center justify-between gap-3 p-3">
+					<a href="/coach/sessions/{c.session_id}" class="font-semibold text-blue-800 underline">
+						{formatSession(c.starts_at)}{c.squad ? ` · ${c.squad}` : ''}
+					</a>
+					<span class="text-right whitespace-nowrap">
+						<span class="font-semibold text-green-800">{formatCents(c.pay_cents)}</span>
+						<span class="block text-sm text-slate-600">{c.minutes / 60} h @ {formatCents(c.hourly_rate_cents)}/h</span>
+					</span>
+				</li>
+			{/each}
+		</ul>
+		<p class="mt-2 text-base text-slate-600">Already taken off their balance as credits.</p>
+	</section>
 {/if}
 
 <section class="mb-8">
@@ -105,6 +131,17 @@
 				class={input}
 				value={data.pricing ? (data.pricing.rate_cents / 100).toFixed(2) : ''}
 			/>
+		</label>
+		<label class="block">
+			<span class={label}>Coaching rate ($ per hour)</span>
+			<input
+				name="coaching_rate"
+				inputmode="decimal"
+				class={input}
+				placeholder="Leave blank if they don't coach"
+				value={data.pricing?.coaching_rate_cents ? (data.pricing.coaching_rate_cents / 100).toFixed(2) : ''}
+			/>
+			<span class="mt-1 block text-base text-slate-600">Their usual rate. You can change it for a single session when adding them as a coach.</span>
 		</label>
 		<label class="flex min-h-12 items-center gap-3">
 			<input type="checkbox" name="weekly_deal" checked={data.pricing?.weekly_deal ?? false} class="size-6 rounded" />
