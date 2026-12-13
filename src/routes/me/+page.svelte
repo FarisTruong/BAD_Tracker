@@ -51,7 +51,7 @@
 			</li>
 		{:else}
 			<li class="text-slate-600">
-				No upcoming sessions. <a href="/me/book" class="font-semibold text-blue-700 underline">Book one</a>.
+				No upcoming sessions. <a href="/me/book" class="inline-flex min-h-12 items-center font-semibold text-blue-700 underline">Book one</a>.
 			</li>
 		{/each}
 	</ul>
@@ -77,7 +77,7 @@
 				</div>
 				<div class="text-right whitespace-nowrap">
 					<div class="font-semibold">{e.amount_cents > 0 ? '+' : '−'}{formatCents(Math.abs(e.amount_cents))}</div>
-					<div class="text-sm text-slate-600">balance {formatCents(e.balance_after)}</div>
+					<div class="text-base text-slate-600">balance {formatCents(e.balance_after)}</div>
 				</div>
 			</li>
 		{:else}

@@ -84,7 +84,7 @@
 				</div>
 				<div class="text-right whitespace-nowrap">
 					<div class="font-semibold">{e.amount_cents > 0 ? '+' : '−'}{formatCents(Math.abs(e.amount_cents))}</div>
-					<div class="text-sm text-slate-600">balance {formatCents(e.balance_after)}</div>
+					<div class="text-base text-slate-600">balance {formatCents(e.balance_after)}</div>
 				</div>
 			</li>
 		{:else}

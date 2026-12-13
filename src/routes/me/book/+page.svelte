@@ -42,7 +42,7 @@
 				{#if s.mine}
 					<p class="rounded-lg border border-green-300 bg-green-50 p-2 font-semibold text-green-900">
 						{s.mine.status === 'waitlisted' ? `You're number ${s.mine.waitlist_position} on the waitlist` : "✓ You're booked"}
-						· <a href="/me" class="underline">manage</a>
+						<a href="/me" class="ml-1 inline-flex min-h-12 items-center px-2 underline">Manage</a>
 					</p>
 				{:else}
 					<form method="POST" action="?/book" use:enhance>

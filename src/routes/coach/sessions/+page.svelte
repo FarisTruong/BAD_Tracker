@@ -45,6 +45,6 @@
 	</ul>
 {:else}
 	<p class="text-slate-600">
-		No sessions here. Create them from the <a href="/coach/schedule" class="font-semibold text-blue-700 underline">weekly schedule</a>.
+		No sessions here. Create them from the <a href="/coach/schedule" class="inline-flex min-h-12 items-center font-semibold text-blue-700 underline">weekly schedule</a>.
 	</p>
 {/each}

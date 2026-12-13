@@ -40,7 +40,7 @@
 		{#each data.roster as b (b.id)}
 			<li class={card}>
 				<div class="mb-3 flex items-center justify-between gap-2">
-					<a href="/coach/members/{b.members?.id}" class="font-semibold text-blue-800">{b.name}</a>
+					<a href="/coach/members/{b.members?.id}" class="inline-flex min-h-12 items-center font-semibold text-blue-800 underline">{b.name}</a>
 					<span class="text-base font-semibold">{STATUS_LABEL[b.status]}</span>
 				</div>
 				{#if b.status === 'excused'}

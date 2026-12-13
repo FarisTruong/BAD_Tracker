@@ -16,7 +16,7 @@
 	<ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
 		{#each data.members as m (m.id)}
 			<li class="flex items-center justify-between gap-3 p-3">
-				<a href="/coach/members/{m.id}" class="font-semibold text-blue-800">{m.full_name}</a>
+				<a href="/coach/members/{m.id}" class="inline-flex min-h-12 items-center font-semibold text-blue-800 underline">{m.full_name}</a>
 				<form method="POST" action="?/remove" use:enhance>
 					<input type="hidden" name="member_id" value={m.id} />
 					<button class={btnSecondary} aria-label="Remove {m.full_name} from squad">Remove</button>
