@@ -2,6 +2,7 @@ import { attempt, check } from '#lib/server/actions.js';
 import { integer, optionalDollars, requiredText, text } from '#lib/server/forms.js';
 import { CLUB_TIME_ZONE, localDate } from '#lib/billing/index.js';
 import { formatCents } from '#lib/billing/money.js';
+import { maybe } from '#lib/server/coach.js';
 import { FormError } from '#lib/server/forms.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -75,6 +76,20 @@ export const actions: Actions = {
 			const active = form.get('active') === 'true';
 			check(await supabase.from('session_series').update({ active }).eq('id', requiredText(form, 'series_id')));
 			return { ok: active ? 'Weekly session turned back on.' : 'Weekly session paused. Sessions already created are kept.' };
+		}),
+
+	spots: ({ request, locals: { supabase } }) =>
+		attempt(async () => {
+			const form = await request.formData();
+			const capacity = integer(form, 'capacity', 'the number of spots', { min: 1, max: 200 });
+			const r = maybe(
+				await supabase.rpc('set_series_capacity', { p_series_id: requiredText(form, 'series_id'), p_capacity: capacity })
+			) as { updated: number; skipped: number; promoted: number };
+			const parts = [`Now ${capacity} spots. ${r.updated} upcoming ${r.updated === 1 ? 'session' : 'sessions'} updated.`];
+			if (r.promoted) parts.push(`${r.promoted} moved up off waitlists and charged.`);
+			if (r.skipped)
+				parts.push(`${r.skipped} already had more than ${capacity} booked, so ${r.skipped === 1 ? 'it keeps' : 'they keep'} their spots.`);
+			return { ok: parts.join(' ') };
 		}),
 
 	price: ({ request, locals: { supabase } }) =>

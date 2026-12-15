@@ -66,6 +66,7 @@ Trainees pay different amounts, so pricing is per member, not global.
 - **No-show:** charged in full. The charge stays.
 - **Excused no-show:** the coach can excuse a no-show with a reason, which waives the charge via an adjustment entry. Excusing is always the coach's decision.
 - **Waitlist:** a waitlisted member is not charged. They are only charged when they are promoted into a spot, and the charge is created at that moment at their current rate.
+- **Changing spots:** the coach can change a session's spots (or a weekly session's, which updates its upcoming sessions). More spots moves people up off the waitlist in order, charging them then, in the same locked transaction as booking. Fewer spots is allowed only down to the number already booked; nobody booked is removed.
 
 ## Money and ledger design
 
