@@ -35,11 +35,15 @@
 						<span class="block text-base text-slate-600">{[s.squad, s.location].filter(Boolean).join(' · ') || 'Session'}</span>
 						{#if s.price_cents !== null}<span class="block text-base font-semibold">Everyone {formatCents(s.price_cents)}</span>{/if}
 					</span>
+					{#if s.cancelled}
+						<span class="rounded-full bg-red-100 px-3 py-1 text-sm font-semibold text-red-900">Cancelled</span>
+					{:else}
 					<span class="text-right text-base">
 						<span class="block font-semibold">{s.taken}/{s.capacity} booked</span>
 						{#if s.waitlist}<span class="block">{s.waitlist} waiting</span>{/if}
 						{#if s.toMark}<span class="block font-semibold text-amber-800">{s.toMark} to mark</span>{/if}
 					</span>
+					{/if}
 				</a>
 			</li>
 		{/each}

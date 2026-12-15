@@ -16,6 +16,7 @@ export const load: PageServerLoad = async ({ parent, locals: { supabase } }) => 
 		supabase
 			.from('sessions')
 			.select('id, starts_at, ends_at, capacity, location, price_cents, squads(name)')
+			.is('cancelled_at', null)
 			.gte('starts_at', from.toISOString())
 			.lt('starts_at', to.toISOString())
 			.order('starts_at'),

@@ -8,6 +8,13 @@
 	let { data, form }: PageProps = $props();
 	let excusing = $state<string | null>(null);
 	let changingSpots = $state(false);
+	const confirmCancelSession = ({ cancel }: { cancel: () => void }) => {
+		const people = data.roster.length + data.waitlist.length;
+		if (!confirm(`Cancel this session?${people ? ` ${people} ${people === 1 ? 'person' : 'people'} will be refunded and taken off it.` : ''}`)) cancel();
+	};
+	const confirmRestore = ({ cancel }: { cancel: () => void }) => {
+		if (!confirm('Restore this session? It opens for bookings again, but people who were on it are not put back.')) cancel();
+	};
 	let coachId = $state('');
 	let coachRate = $state('');
 	const pickCoach = () => {
@@ -39,6 +46,18 @@
 <a href="/coach/sessions" class="mb-2 inline-block min-h-12 py-3 font-semibold text-blue-700">← Sessions</a>
 <h1 class="{h1} mb-1">{formatDay(data.session.starts_at)}, {formatTime(data.session.starts_at)}</h1>
 <p class="mb-3 text-slate-700">{[data.session.squad, data.session.location].filter(Boolean).join(' · ')}</p>
+{#if data.session.cancelled_at}
+	<div class="mb-4 rounded-xl border border-red-300 bg-red-50 p-4">
+		<p class="font-display text-xl font-bold text-red-900">Cancelled</p>
+		<p class="text-base text-red-900">
+			Cancelled {formatDay(data.session.cancelled_at)}{data.session.cancel_reason ? `: ${data.session.cancel_reason}` : ''}.
+			Everyone was refunded and taken off it.
+		</p>
+		<form method="POST" action="?/restore" use:enhance={confirmRestore} class="mt-3">
+			<button class={btnSecondary}>Restore session</button>
+		</form>
+	</div>
+{:else}
 <div class="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
 	<div class="mb-2 flex justify-between text-base">
 		<span class="font-semibold">{data.roster.length} / {data.session.capacity} booked</span>
@@ -74,8 +93,10 @@
 		<button type="button" class="mt-2 min-h-12 font-semibold text-blue-700 underline" onclick={() => (changingSpots = true)}>Change spots</button>
 	{/if}
 </div>
+{/if}
 <Flash ok={form?.ok} error={form?.error} />
 
+{#if !data.session.cancelled_at}
 {#if started && toMark}
 	<p class="mb-4 rounded-lg border border-amber-400 bg-amber-50 p-3 font-semibold text-amber-900">{toMark} still to mark</p>
 {/if}
@@ -264,6 +285,8 @@
 	<p class="text-base text-slate-600">If the session is full, they go on the waitlist and aren't charged until they get a spot.</p>
 </section>
 
+{/if}
+
 {#if data.cancelled.length}
 	<section class="mb-6">
 		<h2 class={h2}>Cancelled</h2>
@@ -272,5 +295,21 @@
 				<li class="flex items-center justify-between p-3"><span>{b.name}</span><span class="{chip} {STATUS_TONE[b.status] ?? STATUS_TONE.cancelled}">{STATUS_LABEL[b.status]}</span></li>
 			{/each}
 		</ul>
+	</section>
+{/if}
+
+{#if !data.session.cancelled_at}
+	<section class="mt-10 mb-6 rounded-xl border border-red-300 bg-white p-4">
+		<h2 class="{h2} mb-1">Cancel session</h2>
+		<p class="mb-3 text-base text-slate-600">
+			Not running this week? Everyone booked gets a full refund, the waitlist is cleared and any coaching pay is reversed.
+		</p>
+		<form method="POST" action="?/cancelSession" use:enhance={confirmCancelSession} class="space-y-3">
+			<label class="block">
+				<span class={label}>Reason (optional)</span>
+				<input name="reason" class={input} placeholder="e.g. Hall closed" />
+			</label>
+			<button class="{btnDanger} w-full">Cancel this session</button>
+		</form>
 	</section>
 {/if}

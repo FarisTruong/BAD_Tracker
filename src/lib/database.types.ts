@@ -233,6 +233,8 @@ export type Database = {
 			};
 			sessions: {
 				Row: {
+					cancel_reason: string | null;
+					cancelled_at: string | null;
 					price_cents: number | null;
 					capacity: number;
 					created_at: string;
@@ -244,6 +246,8 @@ export type Database = {
 					starts_at: string;
 				};
 				Insert: {
+					cancel_reason?: string | null;
+					cancelled_at?: string | null;
 					price_cents?: number | null;
 					capacity: number;
 					created_at?: string;
@@ -255,6 +259,8 @@ export type Database = {
 					starts_at: string;
 				};
 				Update: {
+					cancel_reason?: string | null;
+					cancelled_at?: string | null;
 					price_cents?: number | null;
 					capacity?: number;
 					created_at?: string;
@@ -423,6 +429,8 @@ export type Database = {
 			};
 		};
 		Functions: {
+			cancel_session: { Args: { p_reason?: string; p_session_id: string }; Returns: Json };
+			restore_session: { Args: { p_session_id: string }; Returns: undefined };
 			add_session_coach: {
 				Args: { p_hourly_rate_cents?: number; p_member_id: string; p_session_id: string };
 				Returns: number;
