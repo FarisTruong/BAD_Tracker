@@ -12,6 +12,9 @@
 		const people = data.roster.length + data.waitlist.length;
 		if (!confirm(`Cancel this session?${people ? ` ${people} ${people === 1 ? 'person' : 'people'} will be refunded and taken off it.` : ''}`)) cancel();
 	};
+	const confirmDelete = ({ cancel }: { cancel: () => void }) => {
+		if (!confirm('Delete this cancelled session? It disappears from the app. Everyone\'s refunds stay in their history.')) cancel();
+	};
 	const confirmRestore = ({ cancel }: { cancel: () => void }) => {
 		if (!confirm('Restore this session? It opens for bookings again, but people who were on it are not put back.')) cancel();
 	};
@@ -53,9 +56,14 @@
 			Cancelled {formatDay(data.session.cancelled_at)}{data.session.cancel_reason ? `: ${data.session.cancel_reason}` : ''}.
 			Everyone was refunded and taken off it.
 		</p>
-		<form method="POST" action="?/restore" use:enhance={confirmRestore} class="mt-3">
-			<button class={btnSecondary}>Restore session</button>
-		</form>
+		<div class="mt-3 grid grid-cols-2 gap-3">
+			<form method="POST" action="?/restore" use:enhance={confirmRestore}>
+				<button class="{btnSecondary} w-full">Restore</button>
+			</form>
+			<form method="POST" action="?/deleteSession" use:enhance={confirmDelete}>
+				<button class="{btnDanger} w-full">Delete</button>
+			</form>
+		</div>
 	</div>
 {:else}
 <div class="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
