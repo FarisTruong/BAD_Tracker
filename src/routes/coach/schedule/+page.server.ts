@@ -15,7 +15,12 @@ export const load: PageServerLoad = async ({ locals: { supabase } }) => {
 			.order('weekday')
 			.order('start_time'),
 		supabase.from('squads').select('id, name').order('name'),
-		supabase.from('sessions').select('series_id, starts_at').gte('starts_at', now).order('starts_at', { ascending: false })
+		supabase
+			.from('sessions')
+			.select('series_id, starts_at')
+			.is('deleted_at', null)
+			.gte('starts_at', now)
+			.order('starts_at', { ascending: false })
 	]);
 	// Last session already created for each series, so the coach knows when to create more.
 	const lastOf = new Map<string, string>();
@@ -58,12 +63,15 @@ export const actions: Actions = {
 			const form = await request.formData();
 			const seriesId = requiredText(form, 'series_id', 'a weekly session');
 			const weeks = integer(form, 'weeks', 'the number of weeks', { min: 1, max: 52 });
-			const from = new Date();
-			const to = new Date(from.getTime() + weeks * 7 * 24 * 60 * 60 * 1000);
+			// Starts today unless a date is picked, which can be in the past to fill in missed sessions.
+			const fromText = text(form, 'from');
+			if (fromText && !/^\d{4}-\d{2}-\d{2}$/.test(fromText)) throw new FormError('Pick a start date.');
+			const from = fromText ?? localDate(new Date(), CLUB_TIME_ZONE);
+			const to = new Date(Date.parse(`${from}T12:00:00Z`) + (weeks * 7 - 1) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 			const result = await supabase.rpc('generate_sessions', {
 				p_series_id: seriesId,
-				p_from: localDate(from, CLUB_TIME_ZONE),
-				p_to: localDate(to, CLUB_TIME_ZONE)
+				p_from: from,
+				p_to: to
 			});
 			check(result);
 			const n = result.data ?? 0;
@@ -76,6 +84,17 @@ export const actions: Actions = {
 			const active = form.get('active') === 'true';
 			check(await supabase.from('session_series').update({ active }).eq('id', requiredText(form, 'series_id')));
 			return { ok: active ? 'Weekly session turned back on.' : 'Weekly session paused. Sessions already created are kept.' };
+		}),
+
+	deleteSeries: ({ request, locals: { supabase } }) =>
+		attempt(async () => {
+			const r = maybe(
+				await supabase.rpc('delete_series', { p_series_id: requiredText(await request.formData(), 'series_id') })
+			) as { sessions_removed: number; sessions_kept: number };
+			const kept = r.sessions_kept
+				? ` ${r.sessions_kept} past or cancelled ${r.sessions_kept === 1 ? 'session was' : 'sessions were'} kept because of their booking history.`
+				: '';
+			return { ok: `Weekly session deleted, with ${r.sessions_removed} of its unbooked ${r.sessions_removed === 1 ? 'session' : 'sessions'}.${kept}` };
 		}),
 
 	spots: ({ request, locals: { supabase } }) =>

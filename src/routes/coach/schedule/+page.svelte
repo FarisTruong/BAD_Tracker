@@ -2,11 +2,16 @@
 	import { enhance } from '$app/forms';
 	import Flash from '#lib/components/Flash.svelte';
 	import { formatCents, formatClock, formatDay, WEEKDAY_NAMES } from '#lib/format.js';
-	import { btnPrimary, btnSecondary, card, h1, h2, input, label } from '#lib/ui.js';
+	import { btnDanger, btnPrimary, btnSecondary, card, h1, h2, input, label } from '#lib/ui.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	let adding = $state(false);
+	const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date());
+	const confirmDeleteSeries = ({ cancel }: { cancel: () => void }) => {
+		if (!confirm('Delete this weekly session? Its upcoming sessions with nobody booked are deleted too. Past sessions with bookings are kept.'))
+			cancel();
+	};
 </script>
 
 <h1 class={h1}>Weekly schedule</h1>
@@ -75,10 +80,14 @@
 				</div>
 			</div>
 			{#if s.active}
-				<form method="POST" action="?/generate" use:enhance class="flex items-end gap-3">
+				<form method="POST" action="?/generate" use:enhance class="space-y-3">
 					<input type="hidden" name="series_id" value={s.id} />
-					<label class="w-28"><span class={label}>Weeks</span><input name="weeks" type="number" min="1" max="52" value="8" class={input} /></label>
-					<button class="{btnPrimary} flex-1">Create sessions</button>
+					<div class="grid grid-cols-2 gap-3">
+						<label class="block"><span class={label}>From</span><input name="from" type="date" value={today} class={input} /></label>
+						<label class="block"><span class={label}>Weeks</span><input name="weeks" type="number" min="1" max="52" value="8" class={input} /></label>
+					</div>
+					<button class="{btnPrimary} w-full">Create sessions</button>
+					<p class="text-base text-slate-600">Pick an earlier date to fill in sessions that already happened.</p>
 				</form>
 			{/if}
 			<form method="POST" action="?/spots" use:enhance={() => ({ update }) => update({ reset: false })} class="flex items-end gap-3">
@@ -103,11 +112,17 @@
 				</label>
 				<button class={btnSecondary}>Save price</button>
 			</form>
-			<form method="POST" action="?/toggle" use:enhance>
-				<input type="hidden" name="series_id" value={s.id} />
-				<input type="hidden" name="active" value={String(!s.active)} />
-				<button class={btnSecondary}>{s.active ? 'Pause' : 'Turn back on'}</button>
-			</form>
+			<div class="grid grid-cols-2 gap-3">
+				<form method="POST" action="?/toggle" use:enhance>
+					<input type="hidden" name="series_id" value={s.id} />
+					<input type="hidden" name="active" value={String(!s.active)} />
+					<button class="{btnSecondary} w-full">{s.active ? 'Pause' : 'Turn back on'}</button>
+				</form>
+				<form method="POST" action="?/deleteSeries" use:enhance={confirmDeleteSeries}>
+					<input type="hidden" name="series_id" value={s.id} />
+					<button class="{btnDanger} w-full">Delete</button>
+				</form>
+			</div>
 		</li>
 	{:else}
 		<li class="text-slate-600">No weekly sessions yet.</li>

@@ -41,7 +41,9 @@ const FRIENDLY: Record<string, string> = {
 	capacity_out_of_range: 'Pick between 1 and 200 spots.',
 	session_cancelled: 'This session is cancelled, so nobody can be added to it. Restore it first.',
 	already_cancelled: 'This session is already cancelled.',
-	not_cancelled: 'This session is not cancelled.'
+	not_cancelled: 'This session is not cancelled.',
+	cancel_first: 'Cancel the session first. Only cancelled sessions can be deleted.',
+	series_has_bookings: 'Some upcoming sessions of this weekly session still have people on them. Cancel those sessions first, then delete it.'
 };
 
 export function friendly(message: string): string {

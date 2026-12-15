@@ -10,6 +10,7 @@ export const load: PageServerLoad = async ({ locals: { supabase } }) => {
 		supabase
 			.from('sessions')
 			.select('id, starts_at, squads(name), bookings(status)')
+			.is('deleted_at', null)
 			.is('cancelled_at', null)
 			.gte('starts_at', new Date(now - 7 * DAY).toISOString())
 			.lt('starts_at', new Date(now + DAY).toISOString())
