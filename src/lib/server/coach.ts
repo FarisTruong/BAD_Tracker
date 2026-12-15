@@ -36,7 +36,9 @@ const FRIENDLY: Record<string, string> = {
 	coach_is_playing: 'They are booked as a player on this session. Cancel their booking first.',
 	coach_is_coaching: 'They are coaching this session, so they cannot also be booked as a player.',
 	no_coaching_rate: 'Set a coaching rate for them first, or type a rate for this session.',
-	not_coaching: 'They are not a coach on this session.'
+	not_coaching: 'They are not a coach on this session.',
+	capacity_below_booked: 'More people are already booked than that. Cancel someone first, or pick a bigger number.',
+	capacity_out_of_range: 'Pick between 1 and 200 spots.'
 };
 
 export function friendly(message: string): string {

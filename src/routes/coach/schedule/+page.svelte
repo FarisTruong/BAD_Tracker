@@ -81,6 +81,14 @@
 					<button class="{btnPrimary} flex-1">Create sessions</button>
 				</form>
 			{/if}
+			<form method="POST" action="?/spots" use:enhance={() => ({ update }) => update({ reset: false })} class="flex items-end gap-3">
+				<input type="hidden" name="series_id" value={s.id} />
+				<label class="flex-1">
+					<span class={label}>Spots</span>
+					<input name="capacity" type="number" min="1" max="200" required class={input} value={s.capacity} />
+				</label>
+				<button class={btnSecondary}>Save spots</button>
+			</form>
 			<form method="POST" action="?/price" use:enhance={() => ({ update }) => update({ reset: false })} class="flex items-end gap-3">
 				<input type="hidden" name="series_id" value={s.id} />
 				<label class="flex-1">

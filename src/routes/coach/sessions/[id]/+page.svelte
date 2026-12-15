@@ -7,6 +7,7 @@
 
 	let { data, form }: PageProps = $props();
 	let excusing = $state<string | null>(null);
+	let changingSpots = $state(false);
 	let coachId = $state('');
 	let coachRate = $state('');
 	const pickCoach = () => {
@@ -46,6 +47,32 @@
 	<div class="h-2 rounded-full bg-slate-100" aria-hidden="true">
 		<div class="h-2 rounded-full bg-blue-700" style="width: {Math.min(100, (data.roster.length / Math.max(1, data.session.capacity)) * 100)}%"></div>
 	</div>
+	{#if changingSpots}
+		<form
+			method="POST"
+			action="?/spots"
+			class="mt-3 space-y-2"
+			use:enhance={() =>
+				({ update, result }) => {
+					update({ reset: false });
+					if (result.type === 'success') changingSpots = false;
+				}}
+		>
+			<div class="flex items-end gap-3">
+				<label class="w-32">
+					<span class={label}>Spots</span>
+					<input name="capacity" type="number" min={Math.max(1, data.roster.length)} max="200" required class={input} value={data.session.capacity} />
+				</label>
+				<button class="{btnPrimary} flex-1">Save</button>
+				<button type="button" class={btnSecondary} onclick={() => (changingSpots = false)}>Cancel</button>
+			</div>
+			{#if data.waitlist.length}
+				<p class="text-base text-slate-600">Adding spots moves people up off the waitlist in order, and charges them.</p>
+			{/if}
+		</form>
+	{:else}
+		<button type="button" class="mt-2 min-h-12 font-semibold text-blue-700 underline" onclick={() => (changingSpots = true)}>Change spots</button>
+	{/if}
 </div>
 <Flash ok={form?.ok} error={form?.error} />
 

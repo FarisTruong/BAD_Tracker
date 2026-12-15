@@ -428,6 +428,8 @@ export type Database = {
 				Returns: number;
 			};
 			remove_session_coach: { Args: { p_member_id: string; p_session_id: string }; Returns: number };
+			set_series_capacity: { Args: { p_capacity: number; p_series_id: string }; Returns: Json };
+			set_session_capacity: { Args: { p_capacity: number; p_session_id: string }; Returns: Json };
 			book_session: { Args: { p_member_id?: string; p_session_id: string }; Returns: Json };
 			cancel_booking: { Args: { p_booking_id: string }; Returns: Json };
 			coach_post: { Args: { p: Json }; Returns: undefined };
