@@ -66,6 +66,7 @@ Trainees pay different amounts, so pricing is per member, not global.
 - **No-show:** charged in full. The charge stays.
 - **Excused no-show:** the coach can excuse a no-show with a reason, which waives the charge via an adjustment entry. Excusing is always the coach's decision.
 - **Waitlist:** a waitlisted member is not charged. They are only charged when they are promoted into a spot, and the charge is created at that moment at their current rate.
+- **Coach cancels a session** (e.g. not running that week): the session is kept and marked cancelled (so re-creating weekly sessions never brings it back). In one locked step everyone with a charge on it is refunded in full with an adjustment (the 24-hour rule doesn't apply, late cancellations included), everyone comes off it including the waitlist, and coaching pay for it is reversed. Nobody can be booked onto a cancelled session (database trigger). Restoring reopens it but doesn't re-add anyone.
 - **Changing spots:** the coach can change a session's spots (or a weekly session's, which updates its upcoming sessions). More spots moves people up off the waitlist in order, charging them then, in the same locked transaction as booking. Fewer spots is allowed only down to the number already booked; nobody booked is removed.
 
 ## Money and ledger design

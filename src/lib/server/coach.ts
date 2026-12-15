@@ -38,7 +38,10 @@ const FRIENDLY: Record<string, string> = {
 	no_coaching_rate: 'Set a coaching rate for them first, or type a rate for this session.',
 	not_coaching: 'They are not a coach on this session.',
 	capacity_below_booked: 'More people are already booked than that. Cancel someone first, or pick a bigger number.',
-	capacity_out_of_range: 'Pick between 1 and 200 spots.'
+	capacity_out_of_range: 'Pick between 1 and 200 spots.',
+	session_cancelled: 'This session is cancelled, so nobody can be added to it. Restore it first.',
+	already_cancelled: 'This session is already cancelled.',
+	not_cancelled: 'This session is not cancelled.'
 };
 
 export function friendly(message: string): string {

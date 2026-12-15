@@ -10,7 +10,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase } }) => {
 
 	const sessions = await supabase
 		.from('sessions')
-		.select('id, starts_at, ends_at, capacity, location, price_cents, squads(name), bookings(status)')
+		.select('id, starts_at, ends_at, capacity, location, price_cents, cancelled_at, squads(name), bookings(status)')
 		.gte('starts_at', from)
 		.lt('starts_at', to)
 		.order('starts_at', { ascending: !past });
@@ -26,6 +26,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase } }) => {
 				capacity: s.capacity,
 				location: s.location,
 				price_cents: s.price_cents,
+				cancelled: s.cancelled_at !== null,
 				squad: s.squads?.name ?? null,
 				taken: count(['booked', 'attended', 'no_show', 'excused']),
 				waitlist: count(['waitlisted']),
