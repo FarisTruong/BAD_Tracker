@@ -3,6 +3,7 @@ import { attempt, check } from '#lib/server/actions.js';
 import { checkbox, dollars, optionalDollars, requiredText, text, FormError } from '#lib/server/forms.js';
 import { postCredit, recordPayment } from '#lib/server/coach.js';
 import { formatCents } from '#lib/billing/money.js';
+import { unpaidSessions } from '#lib/billing/unpaid.js';
 import { describeBalance } from '#lib/format.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -14,7 +15,7 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 		supabase.from('member_pricing').select('rate_cents, weekly_deal, coaching_rate_cents').eq('member_id', params.id).maybeSingle(),
 		supabase
 			.from('ledger_entries')
-			.select('id, type, amount_cents, payment_method, note, created_at, bookings(sessions(starts_at))')
+			.select('id, booking_id, type, amount_cents, payment_method, note, created_at, bookings(sessions(starts_at, squads(name)))')
 			.eq('member_id', params.id)
 			.order('created_at'),
 		supabase.from('profiles').select('user_id, email, full_name, role').order('created_at', { ascending: false }),
@@ -36,6 +37,17 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 		})
 		.reverse();
 
+	const unpaid = unpaidSessions(
+		(ledger.data ?? []).map((e) => ({
+			booking_id: e.booking_id,
+			amount_cents: e.amount_cents,
+			created_at: e.created_at,
+			note: e.note,
+			session_starts_at: e.bookings?.sessions?.starts_at ?? null,
+			session_label: e.bookings?.sessions?.squads?.name ?? null
+		}))
+	);
+
 	const taken = new Set((linkedMembers.data ?? []).map((m) => m.user_id));
 	const allProfiles = profiles.data ?? [];
 
@@ -43,6 +55,7 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 		member: member.data,
 		pricing: pricing.data,
 		balance_cents: running,
+		unpaid,
 		history,
 		linkedProfile: allProfiles.find((p) => p.user_id === member.data!.user_id) ?? null,
 		unlinkedProfiles: allProfiles.filter((p) => !taken.has(p.user_id)),

@@ -76,6 +76,7 @@ Trainees pay different amounts, so pricing is per member, not global.
 - **The 4-for-5 deal** is applied once the week's attendance is known: when the 4th weekday session is marked attended, post a credit equal to that week's Saturday charge (or skip the Saturday charge if it hasn't been created yet). Make this idempotent so it can never be applied twice for the same week.
 - Every ledger entry records `created_by`, `created_at` and an optional `note`.
 - Corrections are new entries (adjustments), never edits or deletes of old ones.
+- **Unpaid sessions** (shown on a member's page) are worked out, not stored: payments and credits pay off the oldest sessions first (by session date), and whatever is left is unpaid. The unpaid amounts always add up to exactly the balance owed (`src/lib/billing/unpaid.ts`).
 
 ## Suggested schema (starting point)
 

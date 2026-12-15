@@ -24,6 +24,37 @@
 {#if !data.member.active}<p class="mb-2 font-semibold text-slate-600">Inactive</p>{/if}
 
 <div class="mb-4"><Balance cents={data.balance_cents} size="large" /></div>
+
+{#if data.unpaid.items.length}
+	<details class="{card} mb-4">
+		<summary class="flex min-h-12 cursor-pointer items-center justify-between gap-3 font-semibold">
+			<span>
+				{data.unpaid.sessions}
+				{data.unpaid.sessions === 1 ? 'session' : 'sessions'} unpaid{data.unpaid.items.length > data.unpaid.sessions
+					? ` + ${data.unpaid.items.length - data.unpaid.sessions} other`
+					: ''}
+			</span>
+			<span class="text-red-800">{formatCents(data.unpaid.total_cents)}</span>
+		</summary>
+		<ul class="mt-2 divide-y divide-slate-200 border-t border-slate-200">
+			{#each data.unpaid.items as u (u.key)}
+				<li class="flex items-center justify-between gap-3 py-2 text-base">
+					<span>
+						<span class="font-semibold">{u.isSession ? formatSession(u.when) : formatDate(u.when)}</span>
+						{#if u.label}<span class="text-slate-600"> · {u.label}</span>{/if}
+					</span>
+					<span class="text-right whitespace-nowrap">
+						<span class="font-semibold">{formatCents(u.owing_cents)}</span>
+						{#if u.owing_cents < u.cost_cents}
+							<span class="block text-sm text-slate-600">of {formatCents(u.cost_cents)}, part paid</span>
+						{/if}
+					</span>
+				</li>
+			{/each}
+		</ul>
+		<p class="mt-2 text-sm text-slate-600">Payments and credits pay off the oldest sessions first.</p>
+	</details>
+{/if}
 <Flash ok={form?.ok} error={form?.error} />
 
 <div class="mb-6 grid grid-cols-2 gap-3">
